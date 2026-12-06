@@ -15,29 +15,19 @@
   $('#chips').innerHTML = chip('all', '全部', terms.length) + episodes.map(e =>
     chip(e.id, e.type, terms.filter(t => t.episode === e.id).length)).join('');
 
-  const pickByKit = new Map(window.JY_FEATURED.map(item => [item.id, item]));
-  function row(t) {
-    return `<article class="card work" id="${t.id}" data-term="${t.id}">
-      <div class="stage"></div>
-      <div class="body"><h3><button class="zh" data-view="preview">${escape(t.zh)}</button></h3>
-        <p class="say">${escape(t.say)}</p><span class="en" lang="en">${escape(t.en)}</span>
-      <work-prompt data-summary="${escape(pickByKit.get(t.kit)?.summary || t.example)}" data-value="${escape(t.prompt)}"></work-prompt><div class="actions"><button class="copy">复制提示词</button><button data-view="code">看代码</button><a href="${pickByKit.has(t.kit) ? 'works/' + t.kit + '/' : 'ui/index.html#' + t.kit}">打开作品</a></div></div>
-    </article>`;
-  }
-  $('#list').innerHTML = episodes.map(ep => {
-    // 首组从前后景运动最直观的视差示例开始。
-    const items = terms.filter(t => t.episode === ep.id)
-      .sort((a, b) => Number(b.id === 'EP01-3') - Number(a.id === 'EP01-3'));
-    return `<section class="group"><header class="group-head"><h2>${escape(ep.theme)}</h2>
-      <small>第 ${ep.series_no} 期</small><a href="episodes/${ep.id}/index.html" target="_blank" rel="noopener">整期动画 ↗</a>
-      </header><div class="rows">${items.map(row).join('')}</div></section>`;
-  }).join('');
-  const picks = window.JY_FEATURED;
-  const lead = terms.find(term => term.kit === picks[0].id);
-  const hero = document.getElementById(lead.id);
-  const homeRow = hero.parentElement;
-  $('#feature-links').innerHTML = picks.slice(1).map(item =>
-    `<a href="works/${item.id}/"><img loading="lazy" width="320" height="200" src="assets/featured/${item.id}.png" alt=""><b>${escape(item.title)}</b></a>`).join('');
+  const featured = new Set(window.JY_FEATURED.map(item => item.id));
+  const first = ['parallax', '3d-tilt', 'ripple-effect', 'bento-grid', 'drawer', 'skeleton-screen', 'glassmorphism', 'spring'];
+  const byKit = new Map(terms.map(term => [term.kit, term]));
+  const entries = [...first.map(id => byKit.get(id)).filter(Boolean), ...terms.filter(term => !first.includes(term.kit))];
+  $('#list').innerHTML = entries.map(term => `<article class="card" id="${term.id}" data-term="${term.id}">
+    <div class="stage"></div>
+    <div class="caption">
+      <h3><button class="zh" type="button" data-view="preview">${escape(term.zh)}</button></h3>
+      <button class="copy" type="button" title="复制提示词" aria-label="复制${escape(term.zh)}的提示词">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM16 9V4H4v12h5"/></svg>
+      </button>
+    </div>
+  </article>`).join('');
   // 只在距视口一小段距离时创建演示页，筛选后出现的卡片也由同一个观察器处理。
   const previews = new IntersectionObserver(entries => {
     for (const { target, isIntersecting } of entries) {
@@ -49,7 +39,6 @@
       frame.setAttribute('sandbox', 'allow-scripts');
       frame.src = term.demo;
       target.append(frame);
-
     }
   }, { rootMargin: '120px 0px' });
   document.querySelectorAll('.stage').forEach(stage => previews.observe(stage));
@@ -57,10 +46,6 @@
   function render() {
     const q = $('#q').value.trim().toLowerCase();
     const ep = byEpisode.get(current);
-    const showFeatured = !ep && !q;
-    $('#featured').hidden = !showFeatured;
-    if (showFeatured) $('#feature-lead').append(hero);
-    else homeRow.prepend(hero);
     const matches = terms.filter(t => (!ep || t.episode === ep.id) &&
       fieldHit([t.zh, t.en, t.say, t.example, t.prompt, ...(aliases[t.kit] || [])], q));
     const direct = new Set(matches.map(t => t.id));
@@ -74,16 +59,15 @@
       el.hidden = !!((ep && ep.id !== t.episode) || (q && !direct.has(t.id) && !topicHit && !keywordHit));
       if (el.hidden) continue;
       count++;
-      for (const [selector, text] of [['.zh', t.zh], ['.en', t.en], ['.say', t.say]]) {
-        const field = el.querySelector(selector);
-        if (field) field.innerHTML = highlight(text, q);
-      }
+      el.querySelector('.zh').innerHTML = highlight(t.zh, q);
     }
-    for (const group of $('#list').children) group.hidden = !group.querySelector('.card:not([hidden])');
+    $('#collection-title').textContent = ep?.type || '全部动效';
+    const episodeLink = $('#episode-link');
+    episodeLink.hidden = !ep;
+    if (ep) episodeLink.href = 'episodes/' + ep.id + '/index.html';
     $('#empty').hidden = count > 0;
     $('#translate-query').href = 'ui/index.html#home?feel=' + encodeURIComponent($('#q').value.trim());
-    $('#count').hidden = !q;
-    $('#count').textContent = '找到 ' + count + ' 个动效';
+    $('#count').textContent = count + ' 个动效';
     for (const b of $('#chips').children) b.setAttribute('aria-pressed', String(b.dataset.ep === current));
   }
   function readHash() {
@@ -104,7 +88,7 @@
     try { await navigator.clipboard.writeText(text); return true; } catch {
       const ta = Object.assign(document.createElement('textarea'), { value: text });
       const active = document.activeElement;
-      document.body.append(ta);
+      (document.querySelector('#modal[open]') || document.body).append(ta);
       try { ta.select(); return document.execCommand('copy'); }
       catch { return false; }
       finally { ta.remove(); active?.focus({ preventScroll: true }); }
@@ -112,31 +96,35 @@
   }
   let timer;
   function toast(message) {
-    $('#toast').textContent = message;
-    $('#toast').classList.add('on');
+    const notice = document.querySelector('#modal[open] #m-status') || $('#toast');
+    $('#toast').classList.remove('on');
+    $('#m-status').textContent = '';
+    notice.textContent = message;
+    notice.classList.add('on');
     clearTimeout(timer);
-    timer = setTimeout(() => $('#toast').classList.remove('on'), 2000);
+    timer = setTimeout(() => { notice.classList.remove('on'); notice.textContent = ''; }, 2000);
   }
   /* ---------- 看代码弹窗 ---------- */
-  const BASE = '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    '<style>html,body{height:100%}body{margin:0;display:grid;place-items:center;background:#FAFAFA;color:#18181B;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}</style>\n';
   let open = null, lastFocus = null;
   function tab(name) {
-    document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
-    document.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== name; });
+    document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === (name === 'prompt' ? 'preview' : name))));
+    document.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== (name === 'prompt' ? 'preview' : name); });
+    $('#m-prompt-panel').hidden = name === 'code';
+
   }
   function openModal(t, view) {
     open = t; lastFocus = document.activeElement;
     $('#m-en').textContent = t.en; $('#m-title').textContent = t.zh;
     $('#m-code').textContent = t.code; $('#m-prompt').textContent = t.prompt; $('#m-example').textContent = t.example;
-    $('#m-frame').srcdoc = BASE + t.code;
-    $('#m-kit').href = `ui/#${t.kit}`;
+    $('#m-frame').src = t.demo;
+    $('#m-kit').href = featured.has(t.kit) ? `works/${t.kit}/` : `ui/#${t.kit}`;
     tab(view);
     $('#modal').hidden = false; $('#modal').showModal(); document.body.style.overflow = 'hidden';
-    $('#m-close').focus();
+    if (view === 'prompt') $('#m-prompt').focus();
+    else $('#m-close').focus();
   }
   function closeModal() {
-    $('#modal').close(); $('#modal').hidden = true; document.body.style.overflow = ''; $('#m-frame').srcdoc = '';
+    $('#modal').close(); $('#modal').hidden = true; document.body.style.overflow = ''; $('#m-frame').removeAttribute('src');
     lastFocus?.focus();
   }
   $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });

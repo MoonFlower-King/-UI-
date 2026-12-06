@@ -6,8 +6,6 @@
 <link rel="icon" href="data/logo.svg" type="image/svg+xml">
 <script>try { const theme = JSON.parse(localStorage.getItem('jy-theme')); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
 <link rel="stylesheet" href="data/catalog.css"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="data/rail.css">
-<link rel="stylesheet" href="data/showcase.css">
-<script defer src="data/showcase.js"></script>
 </head>
 <body><a class="skip" href="#library">跳到词条</a>
 <aside id="site-rail" data-page="atlas" aria-label="网站导航"><script src="data/rail.js"></script></aside>
@@ -19,8 +17,7 @@
 </nav>
 <main>
 <section id="library" tabindex="-1" aria-label="按主题浏览动效">
-<p id="count" class="result-count" role="status"></p>
-<section id="featured" aria-label="精选作品"><div id="feature-lead"></div><section id="feature-more" aria-label="更多精选作品"><h2>更多精选</h2><div id="feature-links"></div></section></section>
+<div class="collection-head"><h2 id="collection-title">全部动效</h2><a id="episode-link" target="_blank" rel="noopener" hidden>整期动画 ↗</a><p id="count" role="status"></p></div>
 <div id="list"></div>
 <p id="empty" hidden>没有找到相关动效。<a id="translate-query" href="ui/index.html#home">带这句话去感觉翻译</a></p>
 </section></main>
@@ -34,13 +31,13 @@
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="preview" aria-selected="true">效果</button>
       <button role="tab" data-tab="code" aria-selected="false">代码</button>
-      <button role="tab" data-tab="prompt" aria-selected="false">提示词</button>
+
     </div>
-    <div class="pane" data-pane="preview"><iframe sandbox="allow-scripts" id="m-frame" title="组件实时效果"></iframe></div>
+    <div class="pane" id="m-preview" data-pane="preview"><iframe sandbox="allow-scripts" id="m-frame" title="动效实时演示"></iframe></div>
     <pre class="pane code" data-pane="code" id="m-code" hidden></pre>
-    <p class="pane m-prompt" data-pane="prompt" id="m-prompt" hidden></p>
+    <section class="m-prompt" id="m-prompt-panel"><h3>提示词</h3><p id="m-prompt" tabindex="-1"></p></section>
     <footer class="sheet-foot">
-      <span class="hint">复制代码，保存成 .html 文件打开就能看到效果；也可以直接粘进你的页面。</span>
+      <p id="m-status" role="status"></p>
       <a class="btn" id="m-kit" href="ui/">在江月 UI 打开</a>
       <button class="btn" id="m-copy-prompt">复制提示词</button>
       <button class="btn primary" id="m-copy-code">复制代码</button>

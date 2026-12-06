@@ -29,13 +29,16 @@ async function run() {
     await visit('./');
     for (const [query, target] of examples) {
       await page.locator('#q').fill(query);
-      const ids = await page.locator('.card:visible .actions a').evaluateAll(links => links.slice(0,3).map(link => (link.hash.slice(1) || link.pathname.split('/').filter(Boolean).at(-1))));
+      const ids = await page.locator('.card:visible').evaluateAll(cards => cards.slice(0,3).map(card => window.GLOSSARY.terms.find(term => term.id === card.dataset.term).kit));
       assert(target ? ids.includes(target) : ids.length === 0, query + ' → ' + ids);
     }
     await page.locator('#translate-query').click();
     assert.equal(await page.locator('#feel').inputValue(),examples.at(-1)[0]);
     await visit('./');
-    await page.locator('.work:visible [data-view=code]').first().click();
+    assert.equal(await page.locator('#list .card').count(),48);
+    await page.locator('#list .zh').first().click();
+    await page.locator('#m-prompt:visible').waitFor();
+    await page.locator('[data-tab=code]').click();
     for (let i=0;i<12;i++) {
       await page.keyboard.press('Tab');
       assert(await page.evaluate(()=>document.querySelector('#modal').contains(document.activeElement)));
