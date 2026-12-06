@@ -88,6 +88,10 @@ const meta = components.map(({ code, promptEn, prompt, ...c }) =>
   firstPreviewIds.includes(c.id) ? { ...c, code } : c);
 writeFileSync(join(ROOT, 'data/components.js'), `${HEAD}window.UI_KIT = ${JSON.stringify({ categories: cats, components: meta, vague, siteStyles })};\n`);
 writeFileSync(join(ROOT, 'data/stats.js'), `${HEAD}window.UI_KIT_STATS = ${JSON.stringify({ components: components.length })};\n`);
+// 图鉴只读取搜索元信息，预览代码和提示词继续复用下方按主题分发的文件。
+const atlas = components.map(({ id, cat, zh, en, lead, canvas, vague, terms }) =>
+  ({ id, cat, zh, en, lead, canvas, keywords: [...(vague || []), ...(terms || [])] }));
+writeFileSync(join(ROOT, 'data/atlas.js'), `${HEAD}window.JY_ATLAS = ${JSON.stringify({ categories: cats.map(({ id, name }) => ({ id, name })), entries: atlas })};\n`);
 const TEXT = join(ROOT, 'data/text');
 rmSync(TEXT, { recursive: true, force: true });
 mkdirSync(TEXT);

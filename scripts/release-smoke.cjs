@@ -27,15 +27,30 @@ async function run() {
     page.setDefaultTimeout(6500);
     const visit = path => page.goto(new URL(path, base).href);
     await visit('./');
+    await page.locator('#component-topic').waitFor();
     for (const [query, target] of examples) {
       await page.locator('#q').fill(query);
-      const ids = await page.locator('.card:visible').evaluateAll(cards => cards.slice(0,3).map(card => window.GLOSSARY.terms.find(term => term.id === card.dataset.term).kit));
+      const ids = await page.locator('.card:visible').evaluateAll(cards => cards.slice(0,3).map(card => window.GLOSSARY.terms.find(term => term.id === card.dataset.term)?.kit || card.dataset.term));
       assert(target ? ids.includes(target) : ids.length === 0, query + ' → ' + ids);
     }
     await page.locator('#translate-query').click();
     assert.equal(await page.locator('#feel').inputValue(),examples.at(-1)[0]);
     await visit('./');
+    await page.locator('#component-topic').waitFor();
     assert.equal(await page.locator('#list .card').count(),48);
+    const total = await page.evaluate(() => window.JY_ATLAS.entries.length);
+    assert(total > 48);
+    assert.equal(await page.locator('#count').innerText(), total + ' 个演示');
+    await page.locator('#more').click();
+    assert.equal(await page.locator('#list .card').count(),96);
+    await page.locator('#component-topic').selectOption('cat-resume-research');
+    assert.equal(await page.locator('#list .card').count(),3);
+    await page.locator('#list .zh').first().click();
+    await page.frameLocator('#m-preview iframe').locator('article.cv').first().waitFor();
+    await page.waitForFunction(() => document.querySelector('#m-prompt').textContent.includes('研究方向'));
+    await page.keyboard.press('Escape');
+    await page.locator('[data-ep=EP02]').click();
+    assert.equal(await page.locator('#list .card').count(),6);
     await page.locator('#list .zh').first().click();
     await page.locator('#m-prompt:visible').waitFor();
     await page.locator('[data-tab=code]').click();

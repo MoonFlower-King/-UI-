@@ -2,7 +2,11 @@
   const { episodes, terms, aliases } = window.GLOSSARY;
   const $ = selector => document.querySelector(selector);
   const escape = value => String(value).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const version = new URL(document.currentScript.src).search;
   const byId = new Map(terms.map(t => [t.id, t]));
+  const topics = new Map();
+  const batchSize = 48;
+  let limit = batchSize;
   const byEpisode = new Map(episodes.map(e => [e.id, e]));
   let current = 'all';
   const fieldHit = (fields, q) => fields.some(s => s?.toLowerCase().includes(q));
@@ -10,7 +14,7 @@
     const i = q ? value.toLowerCase().indexOf(q) : -1;
     return i < 0 ? escape(value) : escape(value.slice(0, i)) + '<mark>' + escape(value.slice(i, i + q.length)) + '</mark>' + escape(value.slice(i + q.length));
   };
-  $('#summary').textContent = episodes.length + ' 个主题，' + terms.length + ' 个实时演示。';
+  $('#summary').textContent = terms.length + ' 个视频演示';
   const chip = (id, label, n) => `<button class="chip" data-ep="${id}" aria-pressed="false">${escape(label)} <small>${n}</small></button>`;
   $('#chips').innerHTML = chip('all', '全部', terms.length) + episodes.map(e =>
     chip(e.id, e.type, terms.filter(t => t.episode === e.id).length)).join('');
@@ -19,70 +23,186 @@
   const first = ['parallax', '3d-tilt', 'ripple-effect', 'bento-grid', 'drawer', 'skeleton-screen', 'glassmorphism', 'spring'];
   const byKit = new Map(terms.map(term => [term.kit, term]));
   const entries = [...first.map(id => byKit.get(id)).filter(Boolean), ...terms.filter(term => !first.includes(term.kit))];
-  $('#list').innerHTML = entries.map(term => `<article class="card" id="${term.id}" data-term="${term.id}">
-    <div class="stage"></div>
-    <div class="caption">
-      <h3><button class="zh" type="button" data-view="preview">${escape(term.zh)}</button></h3>
-      <button class="copy" type="button" title="复制提示词" aria-label="复制${escape(term.zh)}的提示词">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM16 9V4H4v12h5"/></svg>
-      </button>
-    </div>
-  </article>`).join('');
-  // 只在距视口一小段距离时创建演示页，筛选后出现的卡片也由同一个观察器处理。
-  const previews = new IntersectionObserver(entries => {
-    for (const { target, isIntersecting } of entries) {
-      if (!isIntersecting || target.closest('[hidden]')) { target.replaceChildren(); continue; }
-      if (target.firstElementChild) continue;
-      const term = byId.get(target.closest('[data-term]').dataset.term);
-      const frame = document.createElement('iframe');
-      frame.title = term.zh + '动画演示';
-      frame.setAttribute('sandbox', 'allow-scripts');
+  const chapter = id => byEpisode.get(id) || topics.get(id);
+  const loadCache = new Map();
+  function loadScript(path) {
+    if (loadCache.has(path)) return loadCache.get(path);
+    const request = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'ui/data/' + path + '.js' + version;
+      script.onload = () => { script.remove(); resolve(); };
+      script.onerror = () => {
+        script.remove();
+        loadCache.delete(path);
+        reject(new Error(path));
+      };
+      document.head.append(script);
+    });
+    loadCache.set(path, request);
+    return request;
+  }
+  window.JY_CODE = (category, map, _, chunks) => {
+    for (const [id, source] of Object.entries(map)) {
+      const term = byId.get(id);
+      if (term) term.code = chunks ? source.replace(/\u0001(\d+)\u0001/g, (_, i) => chunks[i]) : source;
+    }
+  };
+  window.JY_TEXT = (category, map) => {
+    for (const [id, prompt] of Object.entries(map)) {
+      const term = byId.get(id);
+      if (term) term.prompt = prompt;
+    }
+  };
+  function content(term, field, folder) {
+    return term[field] === undefined ? loadScript(folder + '/' + term.episode).then(() => term[field]) : Promise.resolve(term[field]);
+  }
+  const resize = new ResizeObserver(records => {
+    for (const { target, contentRect } of records) {
+      const frame = target.querySelector('iframe[data-canvas]');
+      if (frame && contentRect.width) frame.style.transform = `scale(${contentRect.width / Number(frame.dataset.canvas)})`;
+    }
+  });
+  const base = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<style>html,body{min-height:100%;margin:0}body{display:grid;min-height:100vh;place-items:safe center;background:#fafafa;color:#18181b;font-family:system-ui,sans-serif}</style>';
+  function unmount(target) {
+    resize.unobserve(target);
+    target.replaceChildren();
+  }
+  function mount(target, term) {
+    const frame = document.createElement('iframe');
+    frame.title = term.zh + '演示';
+    frame.setAttribute('sandbox', 'allow-scripts');
+    if (term.demo) {
       frame.src = term.demo;
-      target.append(frame);
+      target.replaceChildren(frame);
+      return;
+    }
+    const canvas = term.canvas || 560;
+    frame.dataset.canvas = canvas;
+    frame.style.width = canvas + 'px';
+    frame.style.height = canvas * 250 / 456 + 'px';
+    frame.style.transformOrigin = '0 0';
+    frame.style.transform = `scale(${target.clientWidth / canvas})`;
+    target.replaceChildren(frame);
+    resize.observe(target);
+    content(term, 'code', 'code').then(code => {
+      if (frame.isConnected) frame.srcdoc = base + code;
+    }, () => {
+      if (!frame.isConnected) return;
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.textContent = '重新加载预览';
+      retry.onclick = () => mount(target, term);
+      unmount(target);
+      target.append(retry);
+    });
+  }
+  const previews = new IntersectionObserver(records => {
+    for (const { target, isIntersecting } of records) {
+      if (!target.isConnected || !isIntersecting) { unmount(target); continue; }
+      if (!target.firstElementChild) mount(target, byId.get(target.closest('[data-term]').dataset.term));
     }
   }, { rootMargin: '120px 0px' });
-  document.querySelectorAll('.stage').forEach(stage => previews.observe(stage));
-  const cards = [...document.querySelectorAll('#list .card')];
-  function render() {
+  const copyIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM16 9V4H4v12h5"/></svg>';
+  function updateCards(matches, query, append) {
+    const list = $('#list');
+    const start = append ? list.children.length : 0;
+    if (!append && list.children.length === Math.min(limit, matches.length) &&
+      [...list.children].every((card, index) => card.dataset.term === matches[index].id)) {
+      [...list.children].forEach((card, index) => { card.querySelector('.zh').innerHTML = highlight(matches[index].zh, query); });
+      return;
+    }
+    if (!append) {
+      previews.disconnect();
+      list.querySelectorAll('.stage').forEach(stage => resize.unobserve(stage));
+      list.replaceChildren();
+    }
+    list.insertAdjacentHTML('beforeend', matches.slice(start, limit).map(term => `<article class="card" id="${term.id}" data-term="${term.id}">
+      <div class="stage"></div>
+      <div class="caption"><h3><button class="zh" type="button" data-view="preview">${highlight(term.zh, query)}</button></h3>
+        <button class="copy" type="button" title="复制提示词" aria-label="复制${escape(term.zh)}的提示词">${copyIcon}</button>
+      </div></article>`).join(''));
+    for (let index = start; index < list.children.length; index++) previews.observe(list.children[index].firstElementChild);
+  }
+  function restoreCatalog() {
+    return loadScript('atlas').then(() => {
+      const { categories, entries: previous } = window.JY_ATLAS;
+      for (const topic of categories) {
+        const id = 'cat-' + topic.id;
+        topics.set(id, { ...topic, type: topic.name });
+        $('#component-topic').append(new Option(topic.name, id));
+      }
+      for (const component of previous) {
+        const video = byKit.get(component.id);
+        if (video) {
+          video.catalogTopic = 'cat-' + component.cat;
+          video.keywords = component.keywords;
+          continue;
+        }
+        const entry = { ...component, episode: component.cat, catalogTopic: 'cat-' + component.cat, kit: component.id, say: component.lead, example: component.lead };
+        byId.set(entry.id, entry);
+        entries.push(entry);
+      }
+      $('#summary').textContent = entries.length + ' 个实时演示，含 ' + terms.length + ' 个视频演示';
+      $('#component-topic').hidden = false;
+      readHash();
+    });
+  }
+  function render(append = false) {
     const q = $('#q').value.trim().toLowerCase();
     const ep = byEpisode.get(current);
-    const matches = terms.filter(t => (!ep || t.episode === ep.id) &&
-      fieldHit([t.zh, t.en, t.say, t.example, t.prompt, ...(aliases[t.kit] || [])], q));
-    const direct = new Set(matches.map(t => t.id));
-    const matchedEpisodes = new Set(matches.map(t => t.episode));
-    let count = 0;
-    for (const el of cards) {
-      const t = byId.get(el.id);
-      const group = byEpisode.get(t.episode);
-      const topicHit = fieldHit([group.theme, group.type], q);
-      const keywordHit = !matchedEpisodes.has(group.id) && fieldHit(group.keywords ?? [], q);
-      el.hidden = !!((ep && ep.id !== t.episode) || (q && !direct.has(t.id) && !topicHit && !keywordHit));
-      if (el.hidden) continue;
-      count++;
-      el.querySelector('.zh').innerHTML = highlight(t.zh, q);
-    }
-    $('#collection-title').textContent = ep?.type || '全部动效';
+    const scope = entries.filter(term => current === 'all' || term.episode === current || term.catalogTopic === current);
+    const direct = scope.filter(term => fieldHit([term.zh, term.en, term.say, term.example, term.demo ? term.prompt : '', ...(term.keywords || []), ...(aliases[term.kit] || [])], q));
+    const directIds = new Set(direct.map(term => term.id));
+    const directEpisodes = new Set(direct.map(term => term.episode));
+    const context = scope.filter(term => {
+      if (directIds.has(term.id)) return false;
+      const group = chapter(term.catalogTopic) || ep;
+      const video = byEpisode.get(term.episode);
+      return fieldHit([group?.name, video?.theme, video?.type], q) ||
+        (!directEpisodes.has(term.episode) && fieldHit(video?.keywords || [], q));
+    });
+    const matches = direct.concat(context);
+    updateCards(matches, q, append);
+    $('#collection-title').textContent = chapter(current)?.type || '全部演示';
     const episodeLink = $('#episode-link');
     episodeLink.hidden = !ep;
     if (ep) episodeLink.href = 'episodes/' + ep.id + '/index.html';
-    $('#empty').hidden = count > 0;
+    $('#empty').hidden = matches.length > 0;
     $('#translate-query').href = 'ui/index.html#home?feel=' + encodeURIComponent($('#q').value.trim());
-    $('#count').textContent = count + ' 个动效';
+    $('#count').textContent = matches.length + ' 个演示';
+    $('#chips').firstElementChild.querySelector('small').textContent = entries.length;
+    $('#component-topic').value = topics.has(current) ? current : '';
     for (const b of $('#chips').children) b.setAttribute('aria-pressed', String(b.dataset.ep === current));
+    $('#more').hidden = limit >= matches.length;
+    $('#more').textContent = `加载更多（还有 ${Math.max(0, matches.length - limit)} 个）`;
   }
   function readHash() {
     const hash = location.hash.slice(1);
-    current = byEpisode.has(hash) ? hash : 'all';
+    current = chapter(hash) ? hash : 'all';
+    const index = entries.findIndex(term => term.id === hash || term.kit === hash);
+    limit = Math.max(batchSize, index + 1);
     render();
+    if (index >= 0) document.getElementById(entries[index].id)?.scrollIntoView({ block: 'start' });
   }
-  $('#chips').onclick = ev => {
-    const b = ev.target.closest('[data-ep]');
-    if (!b) return;
-    current = b.dataset.ep;
+  function select(id) {
+    current = id || 'all';
     const url = new URL(location.href);
     url.hash = current === 'all' ? '' : current;
     history.replaceState(null, '', url.href);
+    limit = batchSize;
     render();
+  }
+  $('#chips').onclick = event => {
+    const button = event.target.closest('[data-ep]');
+    if (button) select(button.dataset.ep);
+  };
+  $('#component-topic').onchange = event => select(event.target.value);
+  $('#more').onclick = () => {
+    const firstNew = $('#list').children.length;
+    limit += batchSize;
+    render(true);
+    $('#list').children[firstNew]?.querySelector('.zh').focus();
   };
   async function copy(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch {
@@ -110,21 +230,30 @@
     document.querySelectorAll('.tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === (name === 'prompt' ? 'preview' : name))));
     document.querySelectorAll('.pane').forEach((p) => { p.hidden = p.dataset.pane !== (name === 'prompt' ? 'preview' : name); });
     $('#m-prompt-panel').hidden = name === 'code';
-
   }
   function openModal(t, view) {
     open = t; lastFocus = document.activeElement;
     $('#m-en').textContent = t.en; $('#m-title').textContent = t.zh;
-    $('#m-code').textContent = t.code; $('#m-prompt').textContent = t.prompt; $('#m-example').textContent = t.example;
-    $('#m-frame').src = t.demo;
+    $('#m-example').textContent = t.example;
+    $('#m-status').textContent = '';
+    $('#m-code').textContent = t.code ?? '正在加载…';
+    $('#m-prompt').textContent = t.prompt ?? '正在加载…';
+    for (const [field, folder, target] of [['code','code','#m-code'], ['prompt','text','#m-prompt']]) {
+      content(t, field, folder).then(value => {
+        if (open === t) $(target).textContent = value;
+      }, () => {
+        if (open === t) $(target).textContent = '加载失败，请重新打开这个演示。';
+      });
+    }
     $('#m-kit').href = featured.has(t.kit) ? `works/${t.kit}/` : `ui/#${t.kit}`;
     tab(view);
     $('#modal').hidden = false; $('#modal').showModal(); document.body.style.overflow = 'hidden';
+    mount($('#m-preview'), t);
     if (view === 'prompt') $('#m-prompt').focus();
     else $('#m-close').focus();
   }
   function closeModal() {
-    $('#modal').close(); $('#modal').hidden = true; document.body.style.overflow = ''; $('#m-frame').removeAttribute('src');
+    $('#modal').close(); $('#modal').hidden = true; document.body.style.overflow = ''; unmount($('#m-preview')); open = null;
     lastFocus?.focus();
   }
   $('.tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
@@ -140,21 +269,26 @@
     }
   });
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
-  $('#m-copy-code').onclick = async () => toast((await copy(open.code)) ? `已复制「${open.zh}」的代码` : '复制失败，请手动选择');
-  $('#m-copy-prompt').onclick = async () => toast((await copy(open.prompt)) ? `已复制「${open.zh}」的提示词` : '复制失败，请手动选择');
-
-
-  document.querySelector('main').onclick = async ev => {
-    const b = ev.target.closest('button');
-    const owner = b?.closest('[data-term]');
+  async function copyTerm(term, field, folder, label) {
+    try {
+      const value = await content(term, field, folder);
+      if (await copy(value)) { toast(`已复制「${term.zh}」的${label}`); return true; }
+    } catch { toast(label + '加载失败，请重试'); return false; }
+    toast('复制失败，请手动选择');
+    return false;
+  }
+  $('#m-copy-code').onclick = () => copyTerm(open, 'code', 'code', '代码');
+  $('#m-copy-prompt').onclick = () => copyTerm(open, 'prompt', 'text', '提示词');
+  document.querySelector('main').onclick = async event => {
+    const button = event.target.closest('.caption button');
+    const owner = button?.closest('[data-term]');
     if (!owner) return;
     const term = byId.get(owner.dataset.term);
-    if (b.dataset.view) return openModal(term, b.dataset.view);
-    const ok = await copy(term.prompt);
-    if (!ok) openModal(term, 'prompt');
-    toast(ok ? '已复制「' + term.zh + '」的提示词' : '请选中提示词，手动复制');
+    if (button.dataset.view) { openModal(term, button.dataset.view); return; }
+    const ok = await copyTerm(term, 'prompt', 'text', '提示词');
+    if (!ok && term.prompt !== undefined) openModal(term, 'prompt');
   };
-  $('#q').oninput = render;
+  $('#q').oninput = () => { limit = batchSize; render(); };
   addEventListener('keydown', ev => {
     if (!$('#modal').hidden) { if (ev.key === 'Escape') closeModal(); return; }
     if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && document.activeElement !== $('#q')) {
@@ -164,4 +298,5 @@
   });
   addEventListener('hashchange', readHash);
   readHash();
+  restoreCatalog().catch(() => { $('#summary').textContent = terms.length + ' 个视频演示 · 组件库暂未加载'; });
 })();
