@@ -13,12 +13,14 @@
 <header class="intro"><h1>动效图鉴</h1><p id="summary"></p></header>
 <nav class="dock" aria-label="搜索和主题筛选">
   <div class="chips" id="chips" aria-label="主题"></div>
+  <select id="component-topic" aria-label="筛选组件库主题" hidden><option value="">组件库主题</option></select>
   <label class="search"><span aria-hidden="true">⚲</span><input type="search" id="q" aria-label="搜索术语或主题" placeholder="搜索吸顶、hover、加载…" autocomplete="off"><kbd>/</kbd></label>
 </nav>
 <main>
 <section id="library" tabindex="-1" aria-label="按主题浏览动效">
 <div class="collection-head"><h2 id="collection-title">全部动效</h2><a id="episode-link" target="_blank" rel="noopener" hidden>整期动画 ↗</a><p id="count" role="status"></p></div>
 <div id="list"></div>
+<button type="button" id="more" hidden>加载更多</button>
 <p id="empty" hidden>没有找到相关动效。<a id="translate-query" href="ui/index.html#home">带这句话去感觉翻译</a></p>
 </section></main>
 <footer><span>江月AI设计 · 动效图鉴</span><a href="https://github.com/MoonFlower-King/-UI-">GitHub ↗</a></footer>
@@ -33,7 +35,7 @@
       <button role="tab" data-tab="code" aria-selected="false">代码</button>
 
     </div>
-    <div class="pane" id="m-preview" data-pane="preview"><iframe sandbox="allow-scripts" id="m-frame" title="动效实时演示"></iframe></div>
+    <div class="pane stage" id="m-preview" data-pane="preview"></div>
     <pre class="pane code" data-pane="code" id="m-code" hidden></pre>
     <section class="m-prompt" id="m-prompt-panel"><h3>提示词</h3><p id="m-prompt" tabindex="-1"></p></section>
     <footer class="sheet-foot">
