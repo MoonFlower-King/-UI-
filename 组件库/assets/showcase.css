@@ -1,0 +1,86 @@
+/* 每件作品的演示与提示词共用同一阅读顺序。 */
+.work { min-width:0 }
+.rows, .browse .grid { display:grid; grid-template-columns:minmax(0,1fr); gap:24px; background:transparent; border:0; overflow:visible }
+.browse .grid:has(.work), .browse .grid[data-lazy] { grid-template-columns:minmax(0,1fr); gap:24px }
+.rows .work, .browse .card.work {
+  display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); align-items:center;
+  gap:clamp(20px,3vw,48px); padding:0 0 24px; background:transparent; border:0;
+  border-bottom:1px solid var(--line); border-radius:0; contain-intrinsic-size:auto 410px;
+}
+.work .stage, .browse .work .mount { width:100%; aspect-ratio:1.6; overflow:hidden; border-radius:14px }
+.work .stage iframe { width:92%; height:auto; aspect-ratio:456/250; border-radius:6px }
+.browse .work .thumb { width:94% }
+.browse .work .card-title a::after { content:none }
+.browse .work iframe { pointer-events:auto }
+.work .body,.browse .work .card-body { min-width:0; padding:0; display:block }
+.browse .work .scope { display:none }
+.work h3, .browse .work .card-title a { font-size:clamp(19px,1.7vw,25px); letter-spacing:-.035em }
+.work .actions,.browse .work .card-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0 }
+.work .actions button,.browse .work .glass-btn { min-height:32px; padding:4px 12px }
+work-prompt { display:block; margin-top:16px; padding-top:12px; border-top:1px solid var(--line); color:var(--ink-2); font:400 14px/1.65 var(--sans); white-space:pre-line; overflow-wrap:anywhere }
+work-prompt strong { display:block; margin-bottom:4px; color:var(--ink-3); font-size:12px }
+work-prompt summary { width:fit-content; cursor:pointer; font-size:12px; color:var(--accent-ink) }
+.browse .page-head .h1 { font-size:30px }
+.browse .page-head .crumb:has(:only-child) { display:none }
+.browse .group { margin-top:24px }
+@media(max-width:1000px) {
+  .rows .work,.browse .card.work { grid-template-columns:minmax(0,1fr); gap:12px }
+  .work .stage,.browse .work .mount { max-height:420px }
+  work-prompt { margin-top:10px; padding-top:8px }
+}
+.mix .kind { margin-top:20px }
+.mix .kind-head { margin-bottom:12px; padding-bottom:10px }
+.mix .group { margin-top:16px }
+.mix .group-jump { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin }
+.mix .group-jump a { flex:none }
+.mix-hero .h1 { font-size:30px }
+@media(max-width:720px) {
+  .mix-main .grid { grid-template-columns:minmax(0,1fr) }
+  .mix-hero { margin-bottom:10px }
+  .mix .kind-head .h2 { font-size:19px }
+}
+
+.mix-find { display:flex; align-items:flex-start; gap:12px; margin-block:12px 16px }
+.mix-find .mix-search { flex:1; margin:0; min-width:0 }
+.mix-options summary,.jump-picker summary { cursor:pointer; font-size:14px; padding:4px }
+.mix-options[open] { flex:2; min-width:0 }
+.mix-options .mix-filter { position:static; margin:0; padding:8px 0 }
+.mix .kind-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.mix .jump-picker[open] { width:100% }
+.mix .kind-head,.mix .group-head { margin-bottom:8px }
+@media(min-width:901px) {
+  .mix:has(.composer[data-empty=true]:not(.open)) { grid-template-columns:minmax(0,1fr) }
+  .composer[data-empty=true]:not(.open) { display:none }
+  body:has(.composer[data-empty=true]:not(.open)) .mix-bar { display:block; position:fixed; bottom:18px; right:24px; border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:8px 14px; border-radius:20px; z-index:6 }
+  .composer[data-empty=true].open .comp-close { display:inline-grid }
+  .mix:has(.composer[data-empty=true]:not(.open)) .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:720px) {
+  .mix { padding-top:16px }
+  .mix .kind,.mix .group { margin-top:10px }
+  .mix-find { margin-block:8px }
+  .mix .kind-head { padding-bottom:2px }
+}
+
+.browse .work .paper-mount { aspect-ratio:auto; padding:12px; max-height:none }
+.paper-mount .thumb { aspect-ratio:210/297; max-width:clamp(205px,30vw,370px) }
+.paper-mount .thumb :is(iframe,.poster) { height:calc(var(--vw) * 297px / 210) }
+
+.mix-mount { position:relative }
+.mix-mount > button { position:absolute; z-index:4; inset:auto auto 12px; border:1px solid var(--line); color:var(--ink); background:var(--surface); border-radius:12px; padding:6px 12px }
+
+.resume-gallery .page-head { position:relative }
+.resume-draft { display:inline-block; margin-top:8px; color:var(--ink-2); font-size:14px }
+.resume-gallery .work .use-template { display:inline-flex; align-items:center; text-decoration:none; background:var(--ink); color:var(--bg) }
+@media(min-width:1001px) {
+  .resume-gallery .browse .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .resume-gallery .browse .work { display:flex; align-items:stretch; gap:12px }
+  .resume-gallery .paper-mount .thumb { max-width:285px }
+  .resume-gallery .resume-draft { position:absolute; right:0; top:0 }
+}
+
+.paper-mount .paper-link { position:absolute; inset:0; z-index:3; border-radius:inherit; cursor:zoom-in }
+.paper-mount .live { display:none }
+
+.paper-mount iframe { transition:none }
+.paper-mount .thumb:has(iframe[data-live]) .poster { visibility:hidden }

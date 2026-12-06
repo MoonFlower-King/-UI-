@@ -80,19 +80,25 @@ html.rest #demo *, html.rest #demo *::before, html.rest #demo *::after { animati
   html:not(.play) #demo *, html:not(.play) #demo *::before, html:not(.play) #demo *::after { animation-play-state:paused !important }
 }
 .playback { position:fixed; right:6px; bottom:6px; z-index:100; background:#fff; color:#222; border:1px solid #aaa; border-radius:12px; padding:4px 10px; font:12px system-ui }
-@media(prefers-reduced-motion:no-preference) { .playback { display:none } }
+html:not(.play) #demo *, html:not(.play) #demo *::before, html:not(.play) #demo *::after { animation-play-state:paused !important }
 </style></head><body><div id="demo">${cell}</div><button class="playback" aria-pressed="false">播放动画</button>
 <script>
 const root = document.documentElement;
-function fit() { document.getElementById('demo').style.transform = 'scale(' + innerWidth / 456 + ')' }
-fit();
-addEventListener('resize', fit);
+const demo = document.getElementById('demo');
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (width > 0) demo.style.transform = 'scale(' + width / 456 + ')';
+}).observe(root);
 const playback = document.querySelector('.playback');
-playback.onclick = () => {
-  const play = root.classList.toggle('play');
+const setPlaying = play => {
+  root.classList.toggle('play', play);
   playback.setAttribute('aria-pressed', String(play));
   playback.textContent = play ? '暂停动画' : '播放动画';
 };
+const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+setPlaying(!reduced.matches);
+reduced.addEventListener('change', () => setPlaying(!reduced.matches));
+playback.onclick = () => setPlaying(!root.classList.contains('play'));
 new IntersectionObserver(([entry]) => root.classList.toggle('rest', !entry.isIntersecting)).observe(document.querySelector('.sandbox'));
 </script></body></html>\n`;
 }
@@ -113,7 +119,7 @@ function generate(stage) {
   mkdirSync(join(stage, 'demos'));
   mkdirSync(join(stage, 'data'));
   mkdirSync(join(stage, 'episodes'));
-  for (const asset of ['logo.svg', 'catalog.css']) copyFileSync(join(REPO, '组件库/assets', asset), join(stage, 'data', asset));
+  for (const asset of ['logo.svg', 'catalog.css', 'rail.css', 'rail.js', 'showcase.js', 'showcase.css', 'featured.js', 'search-aliases.js']) copyFileSync(join(REPO, '组件库/assets', asset), join(stage, 'data', asset));
   for (const ep of episodes) {
     if (!/^EP\d+$/.test(ep.id) || ids.has(ep.id)) throw new Error('无效或重复的期号 ' + ep.id);
     ids.add(ep.id);
@@ -144,7 +150,31 @@ function generate(stage) {
     });
     if (lines.size !== 6 || prompts.size !== 6) throw new Error(ep.id + ' 文案包含多余词条');
   }
-  const data = { episodes, terms };
+  const aliases = JSON.parse(readFileSync(join(stage, 'data/search-aliases.js'), 'utf8').replace(/^window\.JY_SEARCH_ALIASES = /, '').trim().replace(/;$/, ''));
+  for (const kit of Object.keys(aliases)) {
+    if (!terms.some(term => term.kit === kit)) throw new Error('未知搜索别名目标 ' + kit);
+  }
+  const pickSource = readFileSync(join(stage, 'data/featured.js'), 'utf8');
+  const picks = JSON.parse(pickSource.replace(/^window\.JY_FEATURED = /, '').trim().replace(/;$/, ''));
+  const site = 'https://moonflower-king.github.io/-UI-/';
+  const workIds = new Set();
+  for (const { id, title, summary } of picks) {
+    if (!/^[a-z0-9-]+$/.test(id) || workIds.has(id)) throw new Error('无效精选编号 ' + id);
+    workIds.add(id);
+    if (!existsSync(join(ROOT, 'assets/featured', id + '.png'))) throw new Error('缺少精选预览图 ' + id);
+    const dir = join(stage, 'works', id);
+    mkdirSync(dir, { recursive: true });
+    const html = value => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
+    writeFileSync(join(dir, 'index.html'), `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${html(title)} · 江月 UI</title>
+<meta name="description" content="${html(summary)}"><meta property="og:title" content="${html(title)} · 江月 UI">
+<meta property="og:description" content="${html(summary)}"><meta property="og:type" content="website">
+<meta property="og:url" content="${site}works/${id}/"><meta property="og:image" content="${site}assets/featured/${id}.png">
+<meta name="twitter:card" content="summary_large_image"><link rel="canonical" href="${site}works/${id}/">
+<body><h1>${html(title)}</h1><p>${html(summary)}</p><a href="../../ui/index.html#${id}">打开实时效果与提示词</a>
+<script>location.replace('../../ui/index.html#${id}')</script></body></html>`);
+  }
+  const data = { episodes, terms, aliases };
   writeFileSync(join(stage, 'data/terms.js'), 'window.GLOSSARY = ' + JSON.stringify(data) + ';\n');
   return { episodes: episodes.length, terms: terms.length };
 }
@@ -157,7 +187,7 @@ function publish() {
   try {
     stage = mkdtempSync(join(ROOT, '.catalog-stage-'));
     const result = generate(stage);
-    const targets = ['episodes', 'demos', 'data'];
+    const targets = ['episodes', 'demos', 'data', 'works'];
     const changes = [];
     try {
       for (const name of targets) {

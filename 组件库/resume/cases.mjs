@@ -1,4 +1,4 @@
-// 「简历模板」栏目的案例生成器：10 种风格（assets/resume-styles.js）× 一份示例简历（assets/resume-sample.js）。
+// 「简历模板」栏目的案例生成器：多种风格（assets/resume-styles.js）× 一份示例简历（assets/resume-sample.js）。
 // 解析和渲染用的是 assets/resume-core.js —— 和在线填写页 resume.html 是同一份代码，所以栏目里看到的和自己填出来的一模一样。
 // 那三个文件是浏览器里的普通脚本，这里用 node:vm 跑一遍拿到结果，不用复制一份 Node 版。
 // 每个案例的代码自包含：中英文两份简历 + 切换按钮 + 打印按钮 + 全部样式，复制走存成 .html 就能用。
@@ -12,8 +12,8 @@ const ctx = createContext({});
 for (const f of ['resume-core.js', 'resume-styles.js', 'resume-sample.js']) runInContext(readFileSync(join(ASSETS, f), 'utf8'), ctx, { filename: f });
 const { JY_RESUME: R, JY_RESUME_STYLES: STYLES, JY_RESUME_SAMPLE: SAMPLE } = ctx;
 
-// 两组：单栏 / 双栏与卡片（categories.json 里对应 resume-one、resume-two）
-const GROUP = { one: 'resume-one', two: 'resume-two' };
+// 栏目、编辑器共用组名；分类元信息在 categories.json。
+const GROUP = Object.fromEntries(Object.keys(ctx.JY_RESUME_GROUPS).map(group => [group, 'resume-' + group]));
 const LAYOUT = {
   single: ['单栏，板块从上到下依次排列', 'single column, sections stacked top to bottom'],
   'side-left': ['双栏：左侧窄栏放联系方式、技术栈和语言，右侧宽栏放简介、经历、项目、开源和教育', 'two columns: a narrow left column for contact details, skills and languages, a wide right column for summary, experience, projects, open source and education'],
@@ -41,8 +41,9 @@ const SWITCH = `document.querySelector('.cv-bar').addEventListener('click', (e) 
 });`;
 
 function code(s) {
-  const zh = R.render(R.parse(SAMPLE.zh), s, 'zh').replace('<article ', '<article data-lang="zh" ');
-  const en = R.render(R.parse(SAMPLE.en), s, 'en').replace('<article ', '<article data-lang="en" hidden ');
+  const example = ctx.JY_RESUME_EXAMPLES[s.group] || SAMPLE;
+  const zh = R.render(R.parse(example.zh), s, 'zh').replace('<article ', '<article data-lang="zh" ');
+  const en = R.render(R.parse(example.en), s, 'en').replace('<article ', '<article data-lang="en" hidden ');
   return `<div class="cv-desk">
   <div class="cv-bar no-print">
     <div class="seg"><button type="button" data-lang="zh" aria-pressed="true">中文</button><button type="button" data-lang="en" aria-pressed="false">English</button></div>
@@ -72,13 +73,24 @@ export function resumeCases() {
   return STYLES.map((s) => {
     if (!GROUP[s.group]) throw new Error(`assets/resume-styles.js：「${s.zh}」的 group 只能是 ${Object.keys(GROUP).join(' / ')}`);
     if (!LAYOUT[s.layout]) throw new Error(`assets/resume-styles.js：「${s.zh}」的 layout 只能是 ${Object.keys(LAYOUT).join(' / ')}`);
+    const example = ctx.JY_RESUME_EXAMPLES[s.group];
+    const brief = lang => {
+      if (!example) return PROMPT[lang === 'zh' ? 0 : 1];
+      const sections = R.parse(example[lang]).sections.map(section => section.title).join(lang === 'zh' ? '、' : ', ');
+      return lang === 'zh' ? `制作可打印的 A4 中英文简历。页首先放姓名、定位和联系方式。内容包括：${sections}。`
+        : `Create a printable bilingual A4 resume. Start with the name, role and contact details. Include: ${sections}.`;
+    };
+    const layout = example && s.layout !== 'single'
+      ? [`${s.layout === 'side-left' ? '左' : '右'}侧窄栏放简短清单，主栏展示主要经历`,
+         `A narrow ${s.layout === 'side-left' ? 'left' : 'right'} column holds short lists, with narrative entries in the main column`]
+      : LAYOUT[s.layout];
     return {
       id: `resume-${s.id}`, cat: GROUP[s.group],
-      en: `Developer Resume · ${s.en}`, zh: `程序员简历 · ${s.zh}`,
-      lead: `为程序员准备的 A4 简历：技术栈分类写、经历用数字说成果、单列项目和开源贡献，带中英文两版，能直接打印成 PDF。这一版是「${s.zh}」：${s.use}想换成自己的内容，去「在线填写简历」页面边写边看。`,
+      en: `${example ? 'Resume' : 'Developer Resume'} · ${s.en}`, zh: `${example ? ctx.JY_RESUME_GROUPS[s.group] : '程序员简历'} · ${s.zh}`,
+      lead: example ? s.desc : s.use,
       vague: s.vague, terms: ['Resume 简历', 'Print Stylesheet 打印样式', s.term],
-      prompt: `${PROMPT[0]}\n版式：${LAYOUT[s.layout][0]}。\n${PRINT[0]}\n风格：${s.desc}`,
-      promptEn: `${PROMPT[1]}\nLayout: ${LAYOUT[s.layout][1]}.\n${PRINT[1]}\nStyle: ${s.descEn}`,
+      prompt: `${brief('zh')}\n版式：${layout[0]}。\n${PRINT[0]}\n风格：${s.desc}`,
+      promptEn: `${brief('en')}\nLayout: ${layout[1]}.\n${PRINT[1]}\nStyle: ${s.descEn}`,
       canvas: 900, editor: `resume.html#${s.id}`,
       code: code(s),
     };

@@ -1,7 +1,7 @@
 // 「简历模板」的核心：把一份 Markdown 写的简历解析成结构，再按模板渲染成 A4 网页（能直接打印 / 存 PDF）。
 // 两处共用这一个文件：
 // - 浏览器：resume.html（在线填写）用 <script> 加载，拿 window.JY_RESUME
-// - 构建：resume/cases.mjs 用 node:vm 运行它，生成词典里「简历模板」栏目的 10 个案例
+// - 构建：resume/cases.mjs 用 node:vm 运行它，生成词典里「简历模板」栏目的案例
 // 所以这里只能写普通脚本（不用 import/export、不碰 DOM），模板样式在 resume-styles.js，示例简历在 resume-sample.js。
 //
 // 简历的写法（编辑器左边那份文字）：

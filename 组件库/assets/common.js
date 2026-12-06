@@ -9,7 +9,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 // 本地记忆（主题、篮子、选过的词）：隐私模式等读写失败时就当没有，不报错
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 
 /* ---------------- 底部提示条、复制 ---------------- */
@@ -22,8 +22,20 @@ function copy(text, done = '已复制，粘贴给 AI 就行') {
   const fallback = () => {
     const ta = Object.assign(document.createElement('textarea'), { value: text });
     document.body.append(ta); ta.select();
-    try { document.execCommand('copy'); toast(done); } catch { toast('复制失败，请手动选中复制'); }
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
     ta.remove();
+    if (copied) { toast(done); return; }
+    const fallback = document.createElement('dialog');
+    const field = Object.assign(document.createElement('textarea'), { value: text, readOnly: true });
+    field.setAttribute('aria-label', '手动复制全文');
+    const close = Object.assign(document.createElement('button'), { textContent: '完成' });
+    close.onclick = () => fallback.close();
+    fallback.addEventListener('close', () => fallback.remove());
+    fallback.setAttribute('aria-label', '手动复制');
+    fallback.append(field, close);
+    document.body.append(fallback);
+    fallback.showModal(); field.focus(); field.select();
   };
   navigator.clipboard ? navigator.clipboard.writeText(text).then(() => toast(done), fallback) : fallback();
 }
@@ -52,10 +64,4 @@ syncTheme();
     if (ticking) return; ticking = true;
     requestAnimationFrame(() => { b.classList.toggle('show', scrollY > innerHeight * 2); ticking = false; });
   }, { passive: true });
-}
-
-// 手机上顶栏导航可横滑：把当前栏目滑进视野
-{
-  const n = $('.top-nav'), c = n && $('[aria-current]', n);
-  if (c && n.scrollWidth > n.clientWidth) n.scrollLeft += c.getBoundingClientRect().right - n.getBoundingClientRect().right + 24;
 }

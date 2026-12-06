@@ -1,0 +1,61 @@
+/* 页面共用的外框。案例预览与导出的简历使用各自的文档。 */
+:root { --rail-width:232px; --content-gutter:clamp(16px,3vw,40px); --top-h:0px }
+body { padding-inline-start:var(--rail-width) }
+#site-rail {
+  position:fixed; inset:0 auto 0 0; z-index:38; width:var(--rail-width); box-sizing:border-box;
+  display:flex; flex-direction:column; gap:22px; padding:25px 16px 16px;
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  border-inline-end:1px solid var(--line); background:var(--surface); color:var(--ink);
+  font:500 14px/1.45 var(--sans);
+}
+#site-rail a { text-decoration:none; color:inherit }
+#site-rail button { font:inherit; color:inherit; cursor:pointer }
+.rail-brand { display:flex; flex:none; align-items:center; gap:10px; padding:0 10px; font-weight:700; white-space:nowrap }
+#rail-links,.rail-tools { display:grid; gap:4px }
+#rail-links a,.rail-tools > *,.rail-menu {
+  display:flex; align-items:center; gap:12px; min-height:38px; padding:8px 12px; border:0;
+  border-radius:10px; background:transparent; text-align:start; white-space:nowrap;
+}
+#site-rail svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linejoin:round; stroke-linecap:round }
+#rail-links a[aria-current=page],#rail-links a:hover,.rail-tools > :hover,.rail-menu:hover {
+  color:var(--ink); background:var(--surface-2);
+}
+#rail-links a[aria-current=page] { font-weight:650 }
+.rail-tools { margin-top:auto; padding-top:12px; border-top:1px solid var(--line); color:var(--ink-2) }
+.rail-tools kbd,.rail-tools small { margin-inline-start:auto; color:var(--ink-3); font:12px var(--mono) }
+.rail-tools #theme-btn::after { content:attr(aria-label) }
+.rail-topics { border-top:1px solid var(--line); padding:12px 8px 0; font-size:13px; color:var(--ink-2) }
+.rail-topics summary { cursor:pointer }
+#site-rail .side { display:block; position:static; width:auto; height:auto; padding:12px 0; overflow:visible }
+#site-rail .rail-menu { display:none }
+.wrap,.shell .main,.shell.browse .main { padding-inline:var(--content-gutter) }
+.wrap,.shell,.shell.browse,.mix { max-width:1240px; margin-inline:auto }
+.shell,.shell.browse { display:block; padding-left:0 }
+.rz-page .rz-tools { flex-wrap:wrap }
+.dictionary-feed .browse .main { padding:26px var(--content-gutter) 80px }
+.dictionary-feed .browse .filter { top:8px }
+@media (min-width:701px) and (max-width:1100px) { :root { --rail-width:180px } }
+@media (max-width:700px) {
+  :root { --rail-width:52px; --content-gutter:12px }
+  #site-rail { padding:14px 4px; gap:12px }
+  #site-rail.expanded { width:min(232px,84vw); padding-inline:12px; z-index:55; box-shadow:10px 0 32px #15181226 }
+  #site-rail .rail-menu { display:flex; min-height:38px; justify-content:center }
+  #site-rail:not(.expanded) :is(.rail-brand,#rail-links a,.rail-tools > *) { justify-content:center; padding:7px 0 }
+  #site-rail:not(.expanded) :is(span,kbd,small,.rail-topics),#site-rail:not(.expanded) #theme-btn::after { display:none }
+  #site-rail:not(.expanded) .rail-brand img { width:24px; height:24px }
+  .rail-tools { gap:1px }
+  .rail-tools > * { min-height:36px }
+  .group-head { flex-wrap:wrap }
+  .dictionary-feed .catalog-item .card-body { min-width:0 }
+  .rz-tools .rz-pages { white-space:normal }
+}
+@media (max-width:900px) {
+  .mbar,.mix-bar:not([hidden]) { left:calc(var(--rail-width) + 8px); right:8px; bottom:calc(8px + env(safe-area-inset-bottom)) }
+  .mbar { flex-wrap:wrap }
+}
+@media (max-height:600px) and (max-width:700px) {
+  #site-rail { gap:4px }
+  #rail-links,.rail-tools { gap:0 }
+}
+
+#rail-links a:nth-child(5) { margin-top:8px; border-top:1px solid var(--line) }

@@ -10,24 +10,27 @@ const state = Object.assign({ tpl: 'minimal', lang: 'zh', text: {} }, store.get(
 const fromHash = decodeURIComponent(location.hash.slice(1));
 if (STYLES.some((s) => s.id === fromHash)) state.tpl = fromHash;
 if (!STYLES.some((s) => s.id === state.tpl)) state.tpl = STYLES[0].id;
-const textOf = (lang) => state.text[lang] ?? SAMPLE[lang];
+const exampleOf = lang => (window.JY_RESUME_EXAMPLES[tplOf().group] || SAMPLE)[lang];
+const textOf = lang => state.text[lang] ?? exampleOf(lang);
 const tplOf = () => STYLES.find((s) => s.id === state.tpl);
-const save = () => store.set(KEY, state);
+const save = () => {
+  if (!store.set(KEY, state)) toast('浏览器无法保存草稿，请用「存 .md」备份。');
+};
 
 /* ---------------- 风格条、语言 ---------------- */
-// 每个风格前的小色块取自它的强调色（从 CSS 里读出第一处 --accent），不用另外维护一份颜色表
-const swatch = (s) => (s.css.match(/--accent:\s*(#[0-9A-Fa-f]{3,8})/) || [, '#999'])[1];
-const paperOf = (s) => (s.css.match(/--paper:\s*(#[0-9A-Fa-f]{3,8})/) || [, '#FFFFFF'])[1];
-$('#styles').innerHTML = STYLES.map((s) => `<button type="button" role="radio" data-tpl="${s.id}" title="${esc(s.use)}"><i style="--a:${swatch(s)};--p:${paperOf(s)}"></i>${esc(s.zh)}</button>`).join('');
+$('#styles').innerHTML = Object.entries(window.JY_RESUME_GROUPS).map(([group, name]) =>
+  `<optgroup label="${esc(name)}">${STYLES.filter(tpl => tpl.group === group).map(tpl =>
+    `<option value="${tpl.id}">${esc(tpl.zh)}</option>`).join('')}</optgroup>`).join('');
 function syncBar() {
-  $$('#styles [data-tpl]').forEach((b) => b.setAttribute('aria-checked', b.dataset.tpl === state.tpl));
+  $('#styles').value = state.tpl;
   $$('#langs [data-lang]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.lang === state.lang));
   $('#edit-label').textContent = state.lang === 'en' ? '英文版简历（English）' : '中文版简历';
   history.replaceState(null, '', '#' + state.tpl);
 }
-$('#styles').onclick = (e) => {
-  const b = e.target.closest('[data-tpl]'); if (!b) return;
-  state.tpl = b.dataset.tpl; save(); syncBar(); paint(true);
+$('#styles').onchange = () => {
+  state.tpl = $('#styles').value;
+  $('#src').value = textOf(state.lang);
+  save(); syncBar(); paint(true);
 };
 $('#langs').onclick = (e) => {
   const b = e.target.closest('[data-lang]'); if (!b || b.dataset.lang === state.lang) return;
@@ -46,7 +49,11 @@ frame.onload = () => { doc = frame.contentDocument; paint(true); };
 
 function fit() {
   if (!doc) return;
-  const k = Math.min(1, paper.clientWidth / PAPER_W), h = doc.documentElement.scrollHeight;
+  const k = Math.min(1, paper.clientWidth / PAPER_W);
+  const art = doc.querySelector('.cv');
+  if (!art) return;
+  const deskStyle = doc.defaultView.getComputedStyle(art.parentElement);
+  const h = art.offsetHeight + parseFloat(deskStyle.paddingTop) + parseFloat(deskStyle.paddingBottom);
   frame.style.height = h + 'px'; // 宽度在 resume.css 里固定成 PAPER_W，量页数时排版已经是真实宽度
   frame.style.transform = `scale(${k})`;
   paper.style.height = h * k + 'px';
@@ -76,7 +83,9 @@ let timer;
 $('#src').value = textOf(state.lang);
 $('#src').addEventListener('input', () => {
   clearTimeout(timer);
-  timer = setTimeout(() => { state.text[state.lang] = $('#src').value; save(); paint(); }, 120);
+  state.text[state.lang] = $('#src').value;
+  save();
+  timer = setTimeout(() => paint(), 120);
 });
 // Tab 键插入两个空格，而不是跳出输入框
 $('#src').addEventListener('keydown', (e) => {
@@ -84,8 +93,8 @@ $('#src').addEventListener('keydown', (e) => {
   e.preventDefault(); document.execCommand('insertText', false, '  ');
 });
 $('#reset').onclick = () => {
-  if ($('#src').value !== SAMPLE[state.lang] && !confirm('把这一版换回示例简历？你写的内容会被覆盖（可以先点「存 .md」备份）。')) return;
-  delete state.text[state.lang]; save(); $('#src').value = SAMPLE[state.lang]; paint();
+  if ($('#src').value !== exampleOf(state.lang) && !confirm('把这一版换回示例简历？你写的内容会被覆盖（可以先点「存 .md」备份）。')) return;
+  delete state.text[state.lang]; save(); $('#src').value = exampleOf(state.lang); paint();
 };
 
 /* ---------------- 打印、下载、导入 ---------------- */

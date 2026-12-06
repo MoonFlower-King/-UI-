@@ -1,12 +1,13 @@
-// 「简历模板」的 10 种风格。每种 = 版式（layout）+ 一段只改 .cv 变量和细节的 CSS + 拼进提示词的描述。
+// 「简历模板」的版式。每种 = 版式（layout）+ 一段只改 .cv 变量和细节的 CSS + 拼进提示词的描述。
 // 加一种风格：在下面加一项就行（resume.html 的风格切换、词典「简历模板」栏目的案例都会自动多出一个）。
 // - layout：single 单栏，板块按简历里写的顺序；side-left / side-right 双栏，技术栈、语言这类短清单自动进侧栏
 // - contactSide：双栏时把联系方式也放进侧栏
-// - group：在词典栏目里归到哪一组（one 单栏 / two 双栏与卡片）
+// - group：目录和编辑器共用下方分组；新场景示例在 resume-sample.js。
 // - desc / descEn 原样拼进提示词：写具体数值（色值、字号、圆角、字体），不写「高级」「大气」这种空话
 // 规则：只用系统字体；不点名在世设计师、品牌和具体网站；颜色保证打印出来正文能读清。
 (function (g) {
   const { SERIF, MONO } = g.JY_RESUME.FONTS;
+  g.JY_RESUME_GROUPS = { campus: "校招与实习", research: "研究与实验", delivery: "项目与交付", leadership: "技术管理", one: "经典单栏", two: "双栏与卡片" };
   g.JY_RESUME_STYLES = [
     {
       id: 'minimal', zh: '极简单栏', en: 'Minimal', term: 'Minimal 极简风', layout: 'single', group: 'one',
@@ -181,6 +182,194 @@
 .sec-title::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .en-link { color: #A84C07; }
 @media screen and (max-width: 760px) { .cv-head { margin: -22px -20px 20px; padding: 22px 20px; } .cv-contact { grid-template-columns: 1fr; margin-right: 0; } }`,
+    },
+    {
+      id: "campus-record",
+      zh: "校园成绩册",
+      en: "Campus Record",
+      group: "campus",
+      layout: "single",
+      term: "Campus Record",
+      use: "适合用课程与成绩支撑校招申请。",
+      vague: ["校招与实习"],
+      desc: "居中姓名，下方是一行联系方式；教育与项目用双横线分节。",
+      descEn: "Center the name and contact line. Double rules separate education and projects.",
+      css: `:root { --accent:#184f77; }
+.cv-head {display:block;text-align:center;border-bottom:3px double var(--accent)}
+.cv-contact {display:flex;flex-wrap:wrap;justify-content:center;gap:3mm;margin-top:3mm}
+.sec-title {border-bottom:3px double var(--line);padding-bottom:1mm}`,
+    },
+    {
+      id: "intern-notes",
+      zh: "实习手记",
+      en: "Internship Notes",
+      group: "campus",
+      layout: "side-right",
+      term: "Internship Notes",
+      use: "适合一边展示实习经历，一边列出工具与课程。",
+      vague: ["校招与实习"],
+      desc: "右栏像便笺，短清单用浅黄色纸底，主栏用短横线分隔经历。",
+      descEn: "Put short lists on a pale yellow note on the right. Separate entries with short rules.",
+      css: `:root { --accent:#644b16;--side-w:46mm; }
+.cv-side {align-self:start;background:#faf1cb;padding:5mm;border-top:3px solid #a58328}
+.cv-main .en + .en:before {content:"";display:block;width:18mm;border-top:1px solid var(--line);margin:3mm 0}`,
+    },
+    {
+      id: "course-folio",
+      zh: "课程作品册",
+      en: "Course Portfolio",
+      group: "campus",
+      layout: "single",
+      term: "Course Portfolio",
+      use: "适合用课程作品、实验和原型证明能力。",
+      vague: ["校招与实习"],
+      desc: "每个条目使用两位序号，项目名与正文对齐，序号留在左侧。",
+      descEn: "Number entries within each section in a narrow left gutter. Align project titles with their descriptions.",
+      css: `:root { --accent:#863d26; }
+.sec {counter-reset:entry}
+.en {position:relative;padding-inline-start:10mm;counter-increment:entry}
+.en:before {content:counter(entry,decimal-leading-zero);position:absolute;inset-inline-start:0;color:var(--accent);font:600 13px var(--mono)}`,
+    },
+    {
+      id: "research-abstract",
+      zh: "研究摘要",
+      en: "Research Abstract",
+      group: "research",
+      layout: "single",
+      term: "Research Abstract",
+      use: "适合申请研究助理或工程研究岗位。",
+      vague: ["研究与实验"],
+      desc: "使用衬线正文，简介置于双线之间，各节按论文摘要的节奏排列。",
+      descEn: "Use serif body type with the opening section framed by two rules.",
+      css: `:root { --accent:#493750;--font:Georgia,"Songti SC",serif; }
+.cv-main > .sec:first-child {padding:3mm 0;border-block:1px solid var(--accent)}
+.sec-title {font-variant:small-caps;letter-spacing:.08em}`,
+    },
+    {
+      id: "lab-notebook",
+      zh: "实验记录簿",
+      en: "Lab Notebook",
+      group: "research",
+      layout: "single",
+      term: "Lab Notebook",
+      use: "适合按实验、工具、结果叙述研究经验。",
+      vague: ["研究与实验"],
+      desc: "用带底色的等宽标题条标记实验章节，日期对齐右侧。",
+      descEn: "Use tinted monospaced section strips and right-aligned dates for experiment logs.",
+      css: `:root { --accent:#285644; }
+.sec-title {padding:1.5mm 3mm;background:#e8f0eb;border-inline-start:3px solid var(--accent);font-family:var(--mono)}
+.en-date {margin-left:auto;font-variant-numeric:tabular-nums}`,
+    },
+    {
+      id: "research-index",
+      zh: "研究资料索引",
+      en: "Research Index",
+      group: "research",
+      layout: "side-left",
+      term: "Research Index",
+      use: "适合把实验方法和工具单独整理成可查阅的索引。",
+      vague: ["研究与实验"],
+      desc: "左侧窄栏为方法索引，右侧展开研究过程；用细竖线分栏。",
+      descEn: "Use a narrow methods index on the left, with a fine vertical separator before the research narrative.",
+      css: `:root { --accent:#304e70;--side-w:44mm; }
+.cv-side {padding:4mm;border-inline-end:1px solid var(--line)}
+.cv-side .sec-title {font-family:var(--mono)}
+.cv-name {letter-spacing:.08em}`,
+    },
+    {
+      id: "delivery-brief",
+      zh: "交付简报",
+      en: "Delivery Brief",
+      group: "delivery",
+      layout: "single",
+      term: "Delivery Brief",
+      use: "适合交代客户项目的责任边界和上线成果。",
+      vague: ["项目与交付"],
+      desc: "顶部采用深蓝简报栏，姓名和联系方式并列，项目以细横线分段。",
+      descEn: "Frame the masthead in navy, placing identity and contacts together. Divide delivery entries with rules.",
+      css: `:root { --accent:#214868; }
+.cv-head {background:#18354c;color:#fff;padding:5mm}
+.cv-head :is(.cv-tag,.cv-contact,svg) {color:#edf4fa}
+.en + .en {border-top:1px solid var(--line);padding-top:2mm}`,
+    },
+    {
+      id: "case-studies",
+      zh: "项目案例册",
+      en: "Case Studies",
+      group: "delivery",
+      layout: "single",
+      term: "Case Studies",
+      use: "适合按案例展示设计、开发与交付成果。",
+      vague: ["项目与交付"],
+      desc: "将项目条目放入独立框，标题加粗，描述与成果在同一框内。",
+      descEn: "Keep each project title, description and outcomes in one bordered case file.",
+      css: `:root { --accent:#903e38; }
+.en {padding:3mm 4mm;border:1px solid #cfbcb8;border-left:4px solid var(--accent)}
+.sec-title {letter-spacing:.15em}`,
+    },
+    {
+      id: "systems-map",
+      zh: "系统交付图谱",
+      en: "Systems Map",
+      group: "delivery",
+      layout: "side-right",
+      term: "Systems Map",
+      use: "适合说明系统交付与跨团队所用的工具。",
+      vague: ["项目与交付"],
+      desc: "主栏描述交付过程，右侧技术清单按行分隔，姓名下方用粗线收尾。",
+      descEn: "Keep delivery narratives in the main column and separate right-hand capability rows with rules.",
+      css: `:root { --accent:#205960;--side-w:49mm; }
+.cv-head {border-bottom:4px solid var(--accent)}
+.cv-side .kv div {border-bottom:1px solid var(--line);padding-block:2mm}
+.cv-side .kv dd span {background:none;padding:0}`,
+    },
+    {
+      id: "lead-memo",
+      zh: "管理备忘录",
+      en: "Leadership Memo",
+      group: "leadership",
+      layout: "single",
+      term: "Leadership Memo",
+      use: "适合以决策与复盘呈现技术领导力。",
+      vague: ["技术管理"],
+      desc: "姓名和联系方式在页头纵向排列，章节标题用酒红色短线引入。",
+      descEn: "Stack the identity and contact line in a memo masthead. Introduce sections with short burgundy rules.",
+      css: `:root { --accent:#783346; }
+.cv-head {display:block}
+.cv-contact {display:flex;flex-wrap:wrap;gap:4mm;margin-top:3mm}
+.sec-title:before {content:"";width:11mm;display:inline-block;vertical-align:middle;border-top:2px solid var(--accent);margin-right:2mm}`,
+    },
+    {
+      id: "team-charter",
+      zh: "团队职责表",
+      en: "Team Charter",
+      group: "leadership",
+      layout: "side-left",
+      term: "Team Charter",
+      use: "适合展示管理范围、协作能力与团队成果。",
+      vague: ["技术管理"],
+      desc: "侧栏用浅蓝底集中呈现团队范围，主栏用下划线标题区分管理经历。",
+      descEn: "Group team scope in a pale blue left column and underline management section headings.",
+      css: `:root { --accent:#2c516b;--side-w:52mm; }
+.cv-side {padding:4mm;background:#e9f1f6;align-self:start}
+.cv-main .sec-title {border-bottom:1px solid var(--accent);padding-bottom:2mm}
+.en-title {font-weight:750}`,
+    },
+    {
+      id: "decision-log",
+      zh: "决策履历",
+      en: "Decision Log",
+      group: "leadership",
+      layout: "single",
+      term: "Decision Log",
+      use: "适合突出技术决策、任期与改进结果。",
+      vague: ["技术管理"],
+      desc: "每段经历用日期带开头，职务和结果紧随其后；正文保持单栏。",
+      descEn: "Lead each dated entry with a date strip above the role and outcomes in a single reading column.",
+      css: `:root { --accent:#3e5335; }
+.en-head {display:flex;flex-wrap:wrap}
+.en-date {order:-1;flex-basis:100%;margin:0 0 1mm;padding:1mm 2mm;background:#eaf0e7;color:var(--accent);font-family:var(--mono)}
+.sec-title {letter-spacing:.12em}`,
     },
   ];
 })(typeof window !== 'undefined' ? window : globalThis);

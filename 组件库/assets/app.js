@@ -4,6 +4,7 @@
 //       （栏目里的主题在 categories.json 写了 "section"，栏目本身登记在下面的 SECTIONS）
 // 搜索不占路由：按 / 或 Ctrl/⌘+K 打开搜索面板，手机上点底部「搜索」。
 const { categories, components, vague, siteStyles = [] } = window.UI_KIT;
+const featuredById = new Map(window.JY_FEATURED.map(item => [item.id, item]));
 const byId = Object.fromEntries(components.map((c) => [c.id, c]));
 const catById = Object.fromEntries(categories.map((c) => [c.id, c]));
 const inCat = (id) => components.filter((x) => x.cat === id);
@@ -41,8 +42,8 @@ function loadData(dir, cat) {
     document.head.append(s);
   });
 }
-// 要代码的地方（卡片首帧、词条页）也一定要那句话，两个文件一起加载
-const withCode = (c) => (c.code != null && c.prompt != null ? Promise.resolve(c) : Promise.all([loadData('code', c.cat), loadData('text', c.cat)]).then(() => c));
+// 预览只读取组件代码，详情页另外加载提示词。
+const withCode = (c) => c.code != null ? Promise.resolve(c) : loadData('code', c.cat).then(() => c);
 // 只要那句话（篮子、卡片上的「复制提示词」）：只加载很小的 text 文件
 const withText = (ids) => Promise.all([...new Set(ids.map((id) => byId[id]).filter((c) => c.prompt == null).map((c) => c.cat))].map((cat) => loadData('text', cat)));
 const feels = vague.map((v) => v.vague.split(/\s*\/\s*/)[0]);
@@ -80,16 +81,40 @@ function guard() {
   };
 }
 const BASE = '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<style>html,body{height:100%}body{margin:0;min-height:100%;display:grid;place-items:center;background:#FAFAFA;color:#18181B;' +
+  '<style>html,body{height:100%}body{margin:0;min-height:100%;display:grid;place-items:safe center;background:#FAFAFA;color:#18181B;' +
   `font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif}</style><script>(${guard})()<\/script>\n`;
 
 // 浮层（搜索面板、篮子）：打开时锁住页面滚动，点遮罩或按 Esc 关闭
-function openLayer(el) { el.hidden = false; document.body.style.overflow = 'hidden'; }
-function closeLayers() { $$('.overlay').forEach((o) => { o.hidden = true; }); document.body.style.overflow = ''; }
+let layerTrigger;
+function openLayer(el) {
+  layerTrigger = document.activeElement;
+  el.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('#site-rail').inert = $('.shell').inert = true;
+  el.querySelector('input,button')?.focus();
+}
+function closeLayers() {
+  if (!$('.overlay:not([hidden])')) return;
+  $$('.overlay').forEach(o => { o.hidden = true; });
+  $('#site-rail').inert = $('.shell').inert = false;
+  document.body.style.overflow = '';
+  layerTrigger?.focus({ preventScroll:true });
+}
+document.addEventListener('keydown', event => {
+  const layer = $('.overlay:not([hidden])');
+  if (!layer || event.key !== 'Tab' || document.querySelector('dialog[open]')) return;
+  const targets = [...layer.querySelectorAll('input,button,a[href],textarea')].filter(el => !el.disabled && el.getClientRects().length);
+  const first = targets[0], last = targets.at(-1);
+  if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+    event.preventDefault();
+    (event.shiftKey ? last : first)?.focus();
+  }
+});
 $$('.overlay').forEach((o) => o.addEventListener('click', (e) => { if (e.target === o || e.target.closest('[data-close]')) closeLayers(); }));
 
 /* ---------------- 提示词篮子 ---------------- */
 let basket = store.get('jy-basket', []).filter((id) => byId[id]);
+let basketDirty = true;
 const inBasket = (id) => basket.includes(id);
 function setBasket(next, bump) {
   basket = next; store.set('jy-basket', basket);
@@ -98,7 +123,8 @@ function setBasket(next, bump) {
     if (bump) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
   });
   $$('[data-add]').forEach(syncAddBtn);
-  renderBasket();
+  basketDirty = true;
+  if (!$('#basket').hidden) renderBasket();
 }
 function toggleBasket(id) {
   const on = !inBasket(id);
@@ -115,6 +141,7 @@ const basketPrompt = () => basket.length
 function renderBasket() {
   // 篮子里有词的那句话还没下载（比如上次放进去的）：先显示「载入中」，下载完再画一遍
   const ready = basket.every((id) => byId[id].prompt != null);
+  basketDirty = !ready;
   if (!ready) withText(basket).then(renderBasket, () => toast('网络不太好，提示词没加载出来，刷新试试'));
   $('#basket-list').innerHTML = basket.length
     ? basket.map((id) => `<li><span>${esc(byId[id].zh)}<small>${esc(byId[id].en)}</small></span><button class="icon-btn" data-remove="${id}" aria-label="移出 ${esc(byId[id].zh)}"><svg viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></li>`).join('')
@@ -122,7 +149,10 @@ function renderBasket() {
   $('#basket-text').value = ready ? basketPrompt() : '正在载入提示词…';
   $('#basket-copy').disabled = !basket.length || !ready;
 }
-const openBasket = () => openLayer($('#basket'));
+function openBasket() {
+  openLayer($('#basket'));
+  if (basketDirty) renderBasket();
+}
 $('#basket-btn').onclick = openBasket;
 $('#basket-list').onclick = (e) => { const b = e.target.closest('[data-remove]'); if (b) toggleBasket(b.dataset.remove); };
 $('#basket-clear').onclick = () => { setBasket([]); toast('篮子已清空'); };
@@ -178,7 +208,7 @@ function measurePoster(id, host, root) {
 }
 
 // 静态首帧：:root / html / body 上的样式改挂到 Shadow DOM 的宿主上
-const POSTER_CSS = ':host{all:initial;display:grid;place-items:center;width:100%;height:100%;background:#FAFAFA;color:#18181B;' +
+const POSTER_CSS = ':host{all:initial;display:grid;place-items:safe center;width:100%;height:100%;background:#FAFAFA;color:#18181B;' +
   'font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}' +
   '*,*::before,*::after{animation-play-state:paused!important;transition:none!important}';
 function paintPoster(t) {
@@ -237,6 +267,10 @@ function frameOf(t) {
 const swap = (t, fade) => withCode(byId[t.dataset.id]).then((c) => {
   if (!playing.has(t)) return;
   const f = frameOf(t);
+  if (t.closest('.paper-mount')) {
+    f.srcdoc = BASE + c.code + '<style>.cv-desk .cv-bar{display:none}.cv-desk{padding:0;min-height:0;background:transparent}</style>';
+    return;
+  }
   if (!fade) { f.srcdoc = doc(c); return; }
   f.classList.add('swap');
   setTimeout(() => { if (playing.has(t) && t.frame === f) f.srcdoc = doc(c); }, 180);
@@ -271,24 +305,36 @@ addEventListener('message', (e) => {
   else if (e.data?.jyFit) { measured.add(t.dataset.id); setFit(t.dataset.id, ...e.data.jyFit); }
 });
 const fit = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
-function card(c, pick) {
-  const featured = pick === true;
-  return `<article class="card catalog-item"><div class="mount">
+function card(c) {
+  const showcase = document.querySelector('.shell').classList.contains('browse');
+  const paper = showcase && secOf(c.cat)?.key === 'resume';
+  return `<article class="card catalog-item${showcase ? ' work' : ''}"><div class="mount${paper ? ' paper-mount' : ''}">
     <div class="thumb" data-id="${c.id}"${vwOf(c) ? ` style="--vw:${vwOf(c)}"` : ''}><div class="poster" aria-hidden="true"></div>
-<span class="live">点一下，换你来玩</span></div></div>
-    <div class="card-body"><span class="scope">${featured ? "精选 · " : ""}${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
-      ${featured ? `<p>${esc(c.lead)}</p>` : ''}
-      <div class="card-actions"><button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
+<span class="live">点一下，换你来玩</span></div>${paper ? `<a class="paper-link" href="#${c.id}" aria-label="放大查看${esc(c.zh)}"></a>` : ''}</div>
+    <div class="card-body"><span class="scope">${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
+      ${showcase ? `<work-prompt data-item="${c.id}" data-summary="${esc(featuredById.get(c.id)?.summary || c.lead)}"></work-prompt>` : ''}
+      <div class="card-actions">${showcase && c.editor ? `<a class="glass-btn use-template" href="${esc(c.editor)}">用这套填写</a>` : ''}<button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
   </article>`;
 }
 // 换页时上一页的卡片都被删掉了，把它们从播放名单里清出去
 function forget() { [...inView].forEach((t) => { if (!t.isConnected) inView.delete(t); }); [...playing].forEach((t) => { if (!t.isConnected) stop(t); }); }
+const promptObserver = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    promptObserver.unobserve(target);
+    const id = target.dataset.item;
+    withText([id]).then(() => target.setAttribute('data-value', byId[id].prompt), () => {
+      target.textContent = '提示词加载失败，点复制提示词可重试。';
+    });
+  }
+}, {rootMargin: '160px'});
 function hydrate(root) {
+  $$('work-prompt', root).forEach(p => promptObserver.observe(p));
   forget();
   $$('.thumb', root).forEach((t) => {
     const cardEl = t.closest('.card');
     fit.observe(t); posters.observe(t); watch.observe(t);
-    if (canHover) {
+    if (canHover && !t.closest('.paper-mount')) {
       cardEl.addEventListener('mouseenter', () => { hovered = t; if (!playing.has(t)) { playing.add(t); pick(); } load(t, true); });
       cardEl.addEventListener('mouseleave', () => { if (hovered === t) hovered = null; let stopped = false; try { stopped = t.frame.contentWindow.__jyStop; } catch {} if (stopped && playing.has(t)) load(t); repick(); });
     }
@@ -296,15 +342,20 @@ function hydrate(root) {
   $$('[data-add]', root).forEach(syncAddBtn);
 }
 document.addEventListener('click', (e) => {
+  const link = e.target.closest('.browse .card-title a, .browse .paper-link');
+  if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey)
+    history.replaceState({ ...history.state, fromCard: link.hash.slice(1) }, '');
   const c = e.target.closest('[data-copy]');
   if (c) { const it = byId[c.dataset.copy]; it.prompt != null ? copy(it.prompt) : withText([it.id]).then(() => copy(it.prompt), () => toast('网络不太好，提示词没加载出来，刷新试试')); }
   const a = e.target.closest('[data-add]'); if (a) toggleBasket(a.dataset.add);
+  if (e.target.closest('[data-translate]')) closeLayers();
   if (e.target.closest('[data-open-basket]')) openBasket();
 });
 
 /* ---------------- 搜索 ---------------- */
 function score(c, f) {
   const zh = c.zh.toLowerCase(), en = c.en.toLowerCase();
+  if (window.JY_SEARCH_ALIASES[c.id]?.some(alias => alias.includes(f))) return 90;
   if (zh === f || en === f) return 100;
   if (zh.startsWith(f) || en.startsWith(f)) return 80;
   if (zh.includes(f) || en.includes(f)) return 60;
@@ -340,7 +391,7 @@ function renderResults() {
   };
   const feelRows = hits.filter((h) => h.v), rest = hits.filter((h) => !h.v);
   $('#results').innerHTML = !hits.length
-    ? `<div class="none">没找到“${esc(q)}”。换个说法试试，比如“太乱”“不高级”，或者直接搜英文名。</div>`
+    ? `<div class="none">没找到“${esc(q)}”。<a href="#home?feel=${encodeURIComponent(q)}" data-translate>带这句话去感觉翻译</a></div>`
     : (feelRows.length ? `<h4>${q ? '像是在说这种感觉' : '常见的说不清'}</h4>${feelRows.map(row).join('')}` : '') +
       (rest.length ? `<h4>${q ? `术语 · ${termHits.length} 个` : '按主题翻'}</h4>${rest.map(row).join('')}` : '');
   markSel();
@@ -363,7 +414,6 @@ $('#q').addEventListener('keydown', (e) => {
 $('#results').addEventListener('click', (e) => { const r = e.target.closest('.result'); if (r) choose(+r.dataset.i); });
 $('#results').addEventListener('mousemove', (e) => { const r = e.target.closest('.result'); if (r && +r.dataset.i !== sel) { sel = +r.dataset.i; markSel(); } });
 $('#search-btn').onclick = openSearch;
-$('#search-btn-m').onclick = openSearch;
 
 /* ---------------- 侧边目录（桌面） ---------------- */
 function renderSide(here, curCat) {
@@ -373,9 +423,7 @@ function renderSide(here, curCat) {
     ? `<div class="side-label">${sec.name} · ${sec.n} 版</div><a href="#${sec.hash}"${cur(sec.hash)}>${sec.all}<span class="n">${sec.n}</span></a>`
     : `<div class="side-label">词典 · ${DICT_N} 个词</div><a href="#all"${cur('all')}>全部主题<span class="n">${DICT_N}</span></a>`) +
     cats.map((c) => `<a href="#cat-${c.id}"${cur('cat-' + c.id)}>${esc(shortName(c))}<span class="n">${c.count}</span></a>` +
-      (c.id === curCat ? `<div class="sub">${inCat(c.id).map((x) => `<a href="#${x.id}"${cur(x.id)}>${esc(x.zh)}</a>`).join('')}</div>` : '')).join('') +
-    `<div class="side-foot">${sec ? '<a href="#all">← 回到词典</a>' : `<a href="#sites">个人网站风格 ${SITE_N} 版 →</a><a href="#resumes">程序员简历模板 ${SECTIONS.resume.n} 套 →</a>`}<a href="../">UI 提示词图鉴 →</a><a href="https://github.com/MoonFlower-King/-UI-">GitHub 开源 · MIT</a></div>`;
-  $('#side [aria-current]')?.scrollIntoView({ block: 'nearest' });
+      (c.id === curCat ? `<div class="sub">${inCat(c.id).map((x) => `<a href="#${x.id}"${cur(x.id)}>${esc(x.zh)}</a>`).join('')}</div>` : '')).join('');
 }
 
 /* ---------------- 页面：首页（感觉翻译器） ---------------- */
@@ -435,7 +483,7 @@ function renderHome() {
   </section>` : ''}
 
   ${resumeCats.length ? `<section class="section">
-    <div class="section-head"><div><h2 class="h2">程序员简历模板 · ${SECTIONS.resume.n} 套</h2><p>极简、双栏、时间轴、暗色、终端……中英文两版，能直接打印成 PDF，也能在线填上自己的内容。</p></div><a class="more" href="#resumes">进入栏目 →</a></div>
+    <div class="section-head"><div><h2 class="h2">简历模板 · ${SECTIONS.resume.n} 套</h2><p>极简、双栏、时间轴、暗色、终端……中英文两版，能直接打印成 PDF，也能在线填上自己的内容。</p></div><a class="more" href="#resumes">进入栏目 →</a></div>
     <div class="grid compact">${RESUME_PICKS.filter((id) => byId[id]).map((id) => card(byId[id])).join('')}</div>
   </section>` : ''}
 
@@ -473,25 +521,26 @@ function groupedList(cats) {
 function fillLazy() {
   const grids = $$('[data-lazy]');
   grids.forEach((g) => {
-    const style = getComputedStyle(g);
-    const cols = style.gridTemplateColumns.split(' ').length;
-    const width = (g.clientWidth - (cols - 1) * parseFloat(style.columnGap)) / cols;
-    const rows = Math.ceil(catById[g.dataset.lazy].count / cols);
-    g.style.minHeight = rows * (width / 1.34 + 108) + (rows - 1) * parseFloat(style.rowGap) + 'px';
+    const wide = matchMedia('(min-width: 1001px)').matches;
+    if (catById[g.dataset.lazy].section === 'resume') {
+      const rows = Math.ceil(catById[g.dataset.lazy].count / (wide ? 2 : 1));
+      g.style.minHeight = rows * (wide ? 600 : 500) + 'px';
+      return;
+    }
+    const previewWidth = g.clientWidth * (wide ? 0.64 : 1);
+    g.style.minHeight = catById[g.dataset.lazy].count * (previewWidth / 1.6 + (wide ? 24 : 160)) + 'px';
   });
   const fill = (g) => { lazyGrids.unobserve(g); g.innerHTML = inCat(g.dataset.lazy).map(card).join(''); g.style.minHeight = ''; hydrate(g); };
   lazyGrids.disconnect();
+  if (grids.length) fill(grids.shift());
   grids.forEach((g) => lazyGrids.observe(g));
   lazyGrids.fill = fill;
 }
 function renderAll() {
-  const picks = ['aurora-background', 'particle-burst'].map(id => byId[id]).filter(Boolean);
   $('#main').innerHTML = `<header class="page-head"><h1 class="h1">界面组件词典</h1>
     <p class="lead">${dictCats.length} 个主题，${DICT_N} 个界面术语与案例。看实时预览，打开词条取代码，或复制提示词给 AI。</p></header>
     ${filterBar()}
-    <section class="spotlights" aria-label="精选组件">${picks.map(c => card(c, true)).join('')}</section>
     ${groupedList(dictCats)}${foot()}`;
-  hydrate($('.spotlights'));
   fillLazy();
   document.title = '词典 · 江月 UI';
 }
@@ -502,7 +551,7 @@ function renderSites(styleId) {
   $('#main').innerHTML = `<header class="page-head"><div class="crumb"><a href="#sites">个人网站</a>${st ? ` / ${esc(st.zh)}` : ''}</div>
       <h1 class="h1">${st ? esc(st.zh) : '个人网站风格'}</h1>
       <p class="lead">${st ? `「${esc(st.zh)}」风格的 ${list.length} 种页面，拼起来就是一整套个人网站。每个都能直接玩，复制中文或英文提示词给 AI 就能做出同款。`
-        : `博客、作品集、在线简历、链接主页……${siteCats.length} 种个人网站页面 × ${siteStyles.length} 种风格，一共 ${SITE_N} 版整页参考。每版都能直接玩，附中英文提示词。先按页面挑，或者在下面按风格看。`}</p></header>
+        : `${siteCats.length} 种页面，${siteStyles.length} 种风格，共 ${SITE_N} 个可交互的网站案例。`}</p></header>
     ${filterBar('', SECTIONS.site)}
     <nav class="style-bar" aria-label="按风格看"><span>按风格看</span>${siteStyles.map((x) => `<a href="#sites-${x.id}"${x.id === styleId ? ' aria-current="page"' : ''}>${esc(x.zh)}</a>`).join('')}</nav>
     ${st ? `<div class="grid">${list.map(card).join('')}</div>` : groupedList(siteCats)}${foot()}`;
@@ -510,17 +559,17 @@ function renderSites(styleId) {
   document.title = `${st ? st.zh + ' · ' : ''}个人网站风格 · 江月 UI`;
 }
 const crumbRoot = (sec) => (sec ? `<a href="#${sec.hash}">${sec.name}</a>` : '<a href="#all">词典</a>');
-// 「简历模板」栏目：两组模板，顶部一个大按钮去在线填写页（resume.html）
+// 简历目录和编辑器共用模板编号，筛选沿用分类路由。
 function renderResumes() {
   const sec = SECTIONS.resume;
   $('#main').innerHTML = `<header class="page-head"><div class="crumb"><a href="#resumes">简历模板</a></div>
-      <h1 class="h1">程序员简历模板</h1>
-      <p class="lead">${sec.n} 套为程序员准备的 A4 简历：技术栈分类写、经历用数字说成果、单列项目和开源贡献。每套都有中英文两版，能直接打印 / 存成 PDF，附中英文提示词。想换成自己的内容，用 Markdown 在线填写，边写边看。</p>
-      <div class="row" style="margin-top:20px"><a class="btn primary lg" href="resume.html">在线填写我的简历 →</a></div></header>
+      <h1 class="h1">简历模板</h1>
+      <p class="lead">${sec.n} 套中英文 A4 版式，按投递场景挑选，可在线填写并导出 PDF。</p>
+      <a class="resume-draft" href="resume.html">打开简历编辑器 ↗</a></header>
     ${filterBar('', sec)}
     ${groupedList(sec.cats)}${foot()}`;
   fillLazy();
-  document.title = '程序员简历模板 · 江月 UI';
+  document.title = '简历模板 · 江月 UI';
 }
 function renderCategory(cat) {
   const list = inCat(cat.id);
@@ -558,10 +607,10 @@ function renderDetail(c) {
   <aside class="panel">
     <section class="ask${c.promptEn ? ' long' : ''}"><h2>发给 AI 的一句话</h2><p>${esc(c.prompt)}</p>
       <button class="btn primary lg block" data-copy="${c.id}">复制这句话</button>
-      <div class="row"><button class="btn add-btn" data-add="${c.id}"></button><button class="btn" id="copy-code">复制代码</button></div>
+      <div class="row"><button class="btn add-btn" data-add="${c.id}"></button><button class="btn" id="copy-code">复制代码</button><button class="btn" id="copy-link">分享链接</button></div>
       ${c.editor ? `<a class="btn block" href="${esc(c.editor)}">用这套模板在线填写 →</a>` : ''}
       ${c.promptEn ? `<h2 class="en-h">English prompt</h2><p class="en">${esc(c.promptEn)}</p><button class="btn block" id="copy-en">复制英文提示词</button>` : ''}
-      <p class="hint">不会写代码也没关系：把这句话贴给你常用的 AI，它就会照着改。要改好几处，先都放进篮子再一起复制。</p></section>
+      <p class="hint"><a href="LICENSE">代码与说明 · MIT 许可</a> · <a href="https://github.com/MoonFlower-King/-UI-/issues/new?title=${encodeURIComponent('作品反馈 · ' + c.id)}">反馈这个作品</a></p></section>
     <nav class="pager">${prev ? `<a href="#${prev.id}"><small>← 上一个</small><b>${esc(prev.zh)}</b></a>` : ''}${next ? `<a href="#${next.id}"><small>下一个 →</small><b>${esc(next.zh)}</b></a>` : `<a href="#cat-${nextCat.id}"><small>下一个主题 →</small><b>${esc(nextCat.name)}</b></a>`}</nav>
     <div class="sibs"><h3>「${esc(cat.name)}」里的其他词</h3><div>${sibs.filter((x) => x !== c).map((x) => `<a href="#${x.id}">${esc(x.zh)}</a>`).join('')}</div></div>
   </aside></div>
@@ -572,6 +621,10 @@ function renderDetail(c) {
   $('#v-preview').onclick = () => setView(false);
   $('#v-code').onclick = () => setView(true);
   $('#replay').onclick = () => { setView(false); replay(); };
+  $('#copy-link').onclick = () => {
+    const url = featuredById.has(c.id) ? new URL('../works/' + c.id + '/', location.href).href : location.href;
+    copy(url, '作品链接已复制');
+  };
   $('#copy-code').onclick = () => copy(c.code, '代码已复制');
   if (c.promptEn) $('#copy-en').onclick = () => copy(c.promptEn, '英文提示词已复制');
   // 整页案例（canvas）在「桌面」下按真实画布宽度渲染再整体缩小，看到的才是真正的桌面布局，而不是被挤成手机版
@@ -596,12 +649,20 @@ function renderDetail(c) {
 
 /* ---------------- 路由 ---------------- */
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'all', keepScroll = h === 'translator' || pendingFeel;
+  const [routeName, query] = location.hash.slice(1).split('?');
+  const h = decodeURIComponent(routeName) || 'all';
+  if (h === 'home' && query) pendingFeel = new URLSearchParams(query).get('feel');
+  const keepScroll = h === 'translator' || pendingFeel;
   let tab = 'home', curCat = '';
   if (byId[h] && (byId[h].code == null || byId[h].prompt == null)) { // 词条页要用代码和那句话：先加载它所在主题的文件，再画页面
-    withCode(byId[h]).then(() => byId[h].code != null && route(), () => toast('网络不太好，代码没加载出来，刷新试试'));
+    Promise.all([withCode(byId[h]), withText([h])]).then(() => {
+      if (decodeURIComponent(location.hash.slice(1)) === h) route();
+    }, () => toast('网络不太好，词条没加载出来，刷新试试'));
     return;
   }
+  promptObserver.disconnect();
+  document.body.classList.toggle('resume-gallery', h === 'resumes' || (h.startsWith('cat-') && catById[h.slice(4)]?.section === 'resume'));
+  document.body.classList.toggle('dictionary-feed', h === 'all' || (h.startsWith('cat-') && catById[h.slice(4)] && !catById[h.slice(4)].section));
   $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
   if (byId[h]) { renderDetail(byId[h]); curCat = byId[h].cat; tab = secOf(curCat)?.hash || 'all'; }
   else if (h.startsWith('cat-') && catById[h.slice(4)]) { renderCategory(catById[h.slice(4)]); curCat = h.slice(4); tab = secOf(curCat)?.hash || 'all'; }
@@ -611,13 +672,24 @@ function route() {
   else renderHome();
   $$('[data-tab]').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   renderSide(h, curCat);
+  const anchor = history.state?.fromCard;
+  if (anchor && byId[anchor] && $('.shell').classList.contains('browse')) {
+    const grid = document.querySelector('[data-lazy="' + CSS.escape(byId[anchor].cat) + '"]');
+    if (grid && !grid.children.length) lazyGrids.fill(grid);
+    const link = document.querySelector('.card-title a[href="#' + CSS.escape(anchor) + '"]');
+    if (link) {
+      link.closest('.card').scrollIntoView({ block:'start' });
+      link.focus({ preventScroll:true });
+      return;
+    }
+  }
   if (keepScroll) $('#translator')?.scrollIntoView(); else scrollTo({ top: 0 });
 }
 addEventListener('hashchange', route);
 addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
   if ((e.key === '/' && !typing) || (e.key === 'k' && (e.metaKey || e.ctrlKey))) { e.preventDefault(); openSearch(); }
-  if (e.key === 'Escape') closeLayers();
+  if (e.key === 'Escape' && !document.querySelector('dialog[open]')) closeLayers();
 });
 
 setBasket(basket);

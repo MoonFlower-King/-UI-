@@ -73,8 +73,8 @@ if (orphan.length) fail(`这些组件没有在 categories.json 里登记：${orp
 for (const v of vague) for (const [, , id] of v.terms) if (id && !byId.has(id)) fail(`vague-words.json：找不到组件 ${id}`);
 
 // 拆成三部分，组件再多打开也快：
-// - data/components.js：只有名字、一句话说明、模糊说法和相关词（卡片、搜索、感觉翻译只用这些），一打开就加载
-// - data/text/<主题>.js：这个主题所有组件「发给 AI 的一句话」，很小；卡片快到屏幕、打开词条、放进篮子时才加载
+// - data/components.js：全站检索用的元信息，另带首页首组组件的预览代码
+// - data/text/<主题>.js：这个主题所有组件「发给 AI 的一句话」，很小；打开词条、复制提示词或查看篮子时加载
 // - data/code/<主题>.js：每个主题一个文件，装这个主题所有组件的代码；滚到这个主题、或打开它的词条时才加载
 // 另外 data/stats.js 只有组件总数，给图鉴首页显示用（不用为了一个数字下载整份索引）
 // 用 .js 而不是 .json：双击 index.html（file://）时浏览器不允许 fetch 本地文件
@@ -82,7 +82,10 @@ const HEAD = '// 由 scripts/build.mjs 生成，不要手改。改组件请改 c
 const cats = categories.map(({ items, generated: _, ...c }) => ({ ...c, count: items.length }));
 const siteStyles = sites.siteStyles();
 // 英文提示词只有详情页用得到，跟代码一起放进主题文件，首页索引不变大
-const meta = components.map(({ code, promptEn, prompt, ...c }) => c);
+// 目录最前面的组件随索引携带自己的预览代码，避免为首屏再下载整个主题。
+const firstPreviewIds = categories[0].items.slice(0, 6);
+const meta = components.map(({ code, promptEn, prompt, ...c }) =>
+  firstPreviewIds.includes(c.id) ? { ...c, code } : c);
 writeFileSync(join(ROOT, 'data/components.js'), `${HEAD}window.UI_KIT = ${JSON.stringify({ categories: cats, components: meta, vague, siteStyles })};\n`);
 writeFileSync(join(ROOT, 'data/stats.js'), `${HEAD}window.UI_KIT_STATS = ${JSON.stringify({ components: components.length })};\n`);
 const TEXT = join(ROOT, 'data/text');
