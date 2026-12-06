@@ -3,7 +3,7 @@
 //       #sites 「个人网站」栏目 · #sites-<风格 id> 只看一种风格 · #resumes 「简历模板」栏目
 //       （栏目里的主题在 categories.json 写了 "section"，栏目本身登记在下面的 SECTIONS）
 // 搜索不占路由：按 / 或 Ctrl/⌘+K 打开搜索面板，手机上点底部「搜索」。
-const { categories, components, vague, siteStyles = [], featuredIds = [] } = window.UI_KIT;
+const { categories, components, vague, siteStyles = [] } = window.UI_KIT;
 const byId = Object.fromEntries(components.map((c) => [c.id, c]));
 const catById = Object.fromEntries(categories.map((c) => [c.id, c]));
 const inCat = (id) => components.filter((x) => x.cat === id);
@@ -277,13 +277,12 @@ addEventListener('message', (e) => {
   else if (e.data?.jyFit) { measured.add(t.dataset.id); setFit(t.dataset.id, ...e.data.jyFit); }
 });
 const fit = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
-function card(c, pick) {
-  const featured = pick === true;
+function card(c) {
   return `<article class="card catalog-item"><div class="mount">
     <div class="thumb" data-id="${c.id}"${vwOf(c) ? ` style="--vw:${vwOf(c)}"` : ''}><div class="poster" aria-hidden="true"></div>
 <span class="live">点一下，换你来玩</span></div></div>
-    <div class="card-body"><span class="scope">${featured ? "精选 · " : ""}${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
-      ${featured ? `<p>${esc(c.lead)}</p>` : ''}
+    <div class="card-body"><span class="scope">${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
+      ${dictionaryFeed() ? `<p class="row-lead">${esc(c.lead)}</p>` : ''}
       <div class="card-actions"><button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
   </article>`;
 }
@@ -472,6 +471,7 @@ function filterBar(curId, sec) {
 }
 const lazyGrids = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && lazyGrids.fill(e.target)), { rootMargin: '1600px 0px' });
 // 按主题分组的长列表（词典全部、个人网站全部）：每组先放等高的空格子，快滚到时（提前约两屏）才真正生成卡片
+function dictionaryFeed() { return document.body.classList.contains('dictionary-feed'); }
 function groupedList(cats) {
   return cats.map((c) => `<section class="group"><div class="group-head"><h2>${esc(shortName(c))}</h2><p>${esc(c.intro)}</p><a href="#cat-${c.id}">只看这个主题</a></div>
       <div class="grid" data-lazy="${c.id}"></div></section>`).join('');
@@ -479,6 +479,10 @@ function groupedList(cats) {
 function fillLazy() {
   const grids = $$('[data-lazy]');
   grids.forEach((g) => {
+    if (dictionaryFeed()) {
+      g.style.minHeight = catById[g.dataset.lazy].count * 94 + 'px';
+      return;
+    }
     const style = getComputedStyle(g);
     const cols = style.gridTemplateColumns.split(' ').length;
     const width = (g.clientWidth - (cols - 1) * parseFloat(style.columnGap)) / cols;
@@ -491,13 +495,10 @@ function fillLazy() {
   lazyGrids.fill = fill;
 }
 function renderAll() {
-  const picks = featuredIds.map(id => byId[id]).filter(Boolean);
   $('#main').innerHTML = `<header class="page-head"><h1 class="h1">界面组件词典</h1>
     <p class="lead">${dictCats.length} 个主题，${DICT_N} 个界面术语与案例。看实时预览，打开词条取代码，或复制提示词给 AI。</p></header>
     ${filterBar()}
-    <section class="spotlights" aria-label="精选组件">${picks.map(c => card(c, true)).join('')}</section>
     ${groupedList(dictCats)}${foot()}`;
-  hydrate($('.spotlights'));
   fillLazy();
   document.title = '词典 · 江月 UI';
 }
@@ -610,6 +611,7 @@ function route() {
     }, () => toast('网络不太好，词条没加载出来，刷新试试'));
     return;
   }
+  document.body.classList.toggle('dictionary-feed', h === 'all' || (h.startsWith('cat-') && catById[h.slice(4)] && !catById[h.slice(4)].section));
   $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
   if (byId[h]) { renderDetail(byId[h]); curCat = byId[h].cat; tab = secOf(curCat)?.hash || 'all'; }
   else if (h.startsWith('cat-') && catById[h.slice(4)]) { renderCategory(catById[h.slice(4)]); curCat = h.slice(4); tab = secOf(curCat)?.hash || 'all'; }

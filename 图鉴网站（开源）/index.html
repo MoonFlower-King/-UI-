@@ -7,27 +7,31 @@
 <script>try { const theme = JSON.parse(localStorage.getItem('jy-theme')); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
 <link rel="stylesheet" href="data/catalog.css"><link rel="stylesheet" href="assets/style.css"></head>
 <body><a class="skip" href="#library">跳到词条</a>
+<aside class="rail">
+  <a class="brand" href="./"><img src="data/logo.svg" width="26" height="26" alt="">江月AI设计</a>
+  <nav aria-label="站点导航">
+    <a href="./" aria-current="page">动效图鉴</a><a href="ui/">组件词典</a><a href="ui/prompts.html">提示词调配台</a>
+    <a href="ui/#sites">个人网站</a><a href="ui/#resumes">简历模板</a>
+  </nav>
+  <a class="source" href="https://github.com/MoonFlower-King/-UI-">GitHub ↗</a>
+</aside>
 <div class="wrap">
-<header>
-  <div class="mast"><span class="brand"><img src="data/logo.svg" width="24" height="24" alt=""> 江月AI设计</span><span aria-hidden="true">/</span>动效图鉴<nav class="cross-nav" aria-label="站点导航"><a href="ui/">组件词典 ↗</a><a href="ui/prompts.html">提示词调配台</a></nav></div>
-  <div class="intro"><h1>网页动效图鉴</h1>
-  <p><span id="summary"></span> 看动画辨认效果，复制提示词给 Claude、Cursor 或 Codex。</p></div>
-</header>
+<header class="intro"><h1>动效图鉴</h1><p id="summary"></p></header>
 <nav class="dock" aria-label="搜索和主题筛选">
   <div class="chips" id="chips" aria-label="主题"></div>
   <label class="search"><span aria-hidden="true">⚲</span><input type="search" id="q" aria-label="搜索术语或主题" placeholder="搜索吸顶、hover、加载…" autocomplete="off"><kbd>/</kbd></label>
 </nav>
 <main>
-<section id="features" aria-label="精选动效"></section>
-<section id="library" tabindex="-1"><div class="section-head"><h2 id="collection">全部动效</h2><span id="count" role="status"></span><a id="episode" hidden>看整期动画 ↗</a></div>
-<div class="grid" id="list"></div>
+<section id="library" tabindex="-1" aria-label="按主题浏览动效">
+<p id="count" class="result-count" role="status"></p>
+<div id="list"></div>
 <p id="empty" hidden>没有找到相关动效。试试其他术语，或切换到全部主题。</p>
 </section></main>
 <footer><span>江月AI设计 · 动效图鉴</span><a href="https://github.com/MoonFlower-King/-UI-">GitHub ↗</a></footer>
 </div><div class="modal" id="modal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
     <header class="sheet-head">
-      <div><div class="en" id="m-en"></div><h2 id="m-title"></h2></div>
+      <div><div class="en" id="m-en"></div><h2 id="m-title"></h2><p id="m-example"></p></div>
       <button class="x" id="m-close" aria-label="关闭">✕</button>
     </header>
     <div class="tabs" role="tablist">
