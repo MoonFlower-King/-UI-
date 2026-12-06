@@ -1,63 +1,30 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>给 AI 描述 UI 的词典 · UI Prompt Glossary</title>
-<meta name="description" content="界面与动效术语图鉴：每个词都有实时动画演示，附一段可以直接复制给 AI 的提示词。">
-<link rel="icon" type="image/svg+xml" href="data/logo.svg">
-<link rel="stylesheet" href="assets/style.css">
-</head>
-<body>
-<header class="topnav">
-  <div class="wrap topnav-inner">
-    <a class="nav-brand" href="./"><img class="nav-mark" src="data/logo.svg" alt="" width="30" height="30">江月 <b>UI</b> 设计</a>
-    <nav class="nav-links" aria-label="站点导航">
-      <a href="./" aria-current="page">提示词图鉴</a>
-      <a href="ui/">江月 UI 词典</a>
-      <a href="https://github.com/MoonFlower-King/-UI-">GitHub</a>
-    </nav>
-    <label class="search">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="搜索：吸顶、Bento、hover…" autocomplete="off">
-      <kbd>/</kbd>
-    </label>
-  </div>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动效图鉴 · 江月AI设计</title>
+<meta name="description" content="按主题浏览网页交互动效，查看实时动画、中英文术语和可复制的 AI 提示词。">
+<link rel="icon" href="data/logo.svg" type="image/svg+xml">
+<script>try { const theme = JSON.parse(localStorage.getItem('jy-theme')); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
+<link rel="stylesheet" href="data/catalog.css"><link rel="stylesheet" href="assets/style.css"></head>
+<body><a class="skip" href="#library">跳到词条</a>
+<div class="wrap">
+<header>
+  <div class="mast"><span class="brand"><img src="data/logo.svg" width="24" height="24" alt=""> 江月AI设计</span><span aria-hidden="true">/</span>动效图鉴<nav class="cross-nav" aria-label="站点导航"><a href="ui/">组件词典 ↗</a><a href="ui/prompts.html">提示词调配台</a></nav></div>
+  <div class="intro"><h1>网页动效图鉴</h1>
+  <p><span id="summary"></span> 看动画辨认效果，复制提示词给 Claude、Cursor 或 Codex。</p></div>
 </header>
-
-<header class="hero">
-  <div class="wrap hero-grid">
-    <div>
-      <p class="eyebrow">短视频系列「给AI描述UI的6个词」配套图鉴</p>
-      <h1>给 AI 描述 UI，<em>说对一个词</em>就够了</h1>
-      <p class="lead">每个词都配一段实时动画，看一眼就懂；点「看代码」拿到能直接用的实现，复制进项目就能跑；再附一段提示词，发给 Cursor、Trae、豆包等 AI 工具。</p>
-      <div class="stats" id="stats"></div>
-    </div>
-    <a class="kit-card" href="ui/">
-      <span class="kit-moon" aria-hidden="true"></span>
-      <b>江月 UI 词典</b>
-      <span id="kit-count">更多界面术语，每个都有实时效果和代码</span>
-      <span class="kit-feats"><i>感觉翻译器</i><i>提示词篮子</i><i>明暗主题</i></span>
-      <em>进入词典 →</em>
-    </a>
-  </div>
-</header>
-
-<nav class="toolbar" aria-label="按期筛选">
-  <div class="wrap"><div class="chips" id="chips" role="tablist"></div></div>
+<nav class="dock" aria-label="搜索和主题筛选">
+  <div class="chips" id="chips" aria-label="主题"></div>
+  <label class="search"><span aria-hidden="true">⚲</span><input type="search" id="q" aria-label="搜索术语或主题" placeholder="搜索吸顶、hover、加载…" autocomplete="off"><kbd>/</kbd></label>
 </nav>
-
-<main class="wrap" id="list"></main>
-<p class="empty wrap" id="empty" hidden>没有找到相关的词，换个说法试试？</p>
-
-<footer class="foot">
-  <div class="wrap">
-    <p>每期 6 个词，持续更新中。所有动画和组件代码都是纯 HTML + CSS + 少量原生 JS，零依赖，MIT 开源，可以直接复制到你的项目里使用。</p>
-    <p>内容来自短视频系列「给AI描述UI的6个词」· 江月 UI 设计 · <a href="https://github.com/MoonFlower-King/-UI-">GitHub</a></p>
-  </div>
-</footer>
-
-<div class="modal" id="modal" hidden>
+<main>
+<section id="features" aria-label="精选动效"></section>
+<section id="library" tabindex="-1"><div class="section-head"><h2 id="collection">全部动效</h2><span id="count" role="status"></span><a id="episode" hidden>看整期动画 ↗</a></div>
+<div class="grid" id="list"></div>
+<p id="empty" hidden>没有找到相关动效。试试其他术语，或切换到全部主题。</p>
+</section></main>
+<footer><span>江月AI设计 · 动效图鉴</span><a href="https://github.com/MoonFlower-King/-UI-">GitHub ↗</a></footer>
+</div><div class="modal" id="modal" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
     <header class="sheet-head">
       <div><div class="en" id="m-en"></div><h2 id="m-title"></h2></div>
@@ -68,7 +35,7 @@
       <button role="tab" data-tab="code" aria-selected="false">代码</button>
       <button role="tab" data-tab="prompt" aria-selected="false">提示词</button>
     </div>
-    <div class="pane" data-pane="preview"><iframe id="m-frame" title="组件实时效果"></iframe></div>
+    <div class="pane" data-pane="preview"><iframe sandbox="allow-scripts" id="m-frame" title="组件实时效果"></iframe></div>
     <pre class="pane code" data-pane="code" id="m-code" hidden></pre>
     <p class="pane m-prompt" data-pane="prompt" id="m-prompt" hidden></p>
     <footer class="sheet-foot">
@@ -80,9 +47,5 @@
   </div>
 </div>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-<script src="data/terms.js"></script>
-<script src="assets/app.js"></script>
-</body>
-</html>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="data/terms.js"></script><script src="assets/app.js"></script></body></html>

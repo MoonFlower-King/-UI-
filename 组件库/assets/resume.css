@@ -4,14 +4,17 @@
 .rz-page > .top, .rz-bar { flex-shrink: 0; }
 .top-end { margin-left: auto; }
 
-.rz-bar { position: sticky; top: var(--top-h); z-index: 30; display: flex; align-items: center; gap: 16px; padding: 8px 24px;
+.rz-title { display:flex; align-items:baseline; gap:16px; flex:none; padding:12px var(--gutter) }
+.rz-title h1 { margin:0; font:700 24px/1.4 var(--sans); letter-spacing:-.04em }
+.rz-title a { color:var(--ink-3); font-size:13px; text-decoration:underline; text-underline-offset:3px }
+.rz-bar { position: sticky; top: var(--top-h); z-index: 30; display: flex; align-items: center; gap: 16px; padding: 8px var(--gutter);
   background: var(--bg); border-bottom: 1px solid var(--line); }
 .rz-styles { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .rz-styles::-webkit-scrollbar { display: none; }
 .rz-styles button { display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; height: 32px; padding: 0 12px 0 9px; border: 1px solid transparent; border-radius: 99px;
   background: none; color: var(--ink-2); font-size: 13px; transition: background .15s, border-color .15s, color .15s; }
 .rz-styles button:hover { background: var(--surface-2); color: var(--ink); }
-.rz-styles button[aria-checked="true"] { border-color: var(--line-2); background: var(--surface); color: var(--ink); font-weight: 650; box-shadow: var(--shadow-sm); }
+.rz-styles button[aria-checked="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 650; box-shadow: var(--shadow-sm); }
 /* 小色块：外圈是纸色、里面一点强调色，一眼看出是浅色还是深色模板 */
 .rz-styles i { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle, var(--a) 0 4px, var(--p) 4.5px); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14); }
 .rz-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
@@ -19,8 +22,8 @@
 .rz-pages { margin: 0 4px; color: var(--ink-3); font: 12px var(--mono); white-space: nowrap; }
 .rz-pages.warn { color: var(--accent-ink); font-weight: 600; }
 
-.rz { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 5fr) 7fr; }
-.rz-edit { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); background: var(--surface); }
+.rz { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(340px, 5fr) minmax(0,7fr); padding:16px var(--gutter); gap:16px; }
+.rz-edit { display: flex; flex-direction: column; min-height: 0; border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--surface); }
 .rz-edit-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--line); color: var(--ink-3); font-size: 13px; font-weight: 600; }
 #src { flex: 1; min-height: 0; width: 100%; padding: 18px 20px 40px; border: 0; outline: 0; resize: none; background: var(--surface); color: var(--ink);
   font: 13.5px/1.75 var(--mono); tab-size: 2; }
@@ -33,7 +36,7 @@
 .rz-help code { padding: 1px 5px; border-radius: 5px; background: var(--surface); font: 12px var(--mono); color: var(--accent-ink); }
 .rz-help p { margin: 0 0 14px; color: var(--ink-3); }
 
-.rz-view { min-width: 0; overflow-y: auto; padding: 0; background: #DCDCE0; scrollbar-width: thin; }
+.rz-view { min-width: 0; overflow-y: auto; border-radius:var(--r); padding: 0; background: var(--wash-blue); scrollbar-width: thin; }
 :root[data-theme="dark"] .rz-view { background: #0A0D12; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rz-view { background: #0A0D12; } }
 .rz-paper { position: relative; overflow: hidden; }
@@ -55,7 +58,7 @@
   .rz-tabs { position: sticky; top: var(--top-h); z-index: 30; display: flex; padding: 6px 12px; gap: 6px; background: var(--bg); border-bottom: 1px solid var(--line); }
   .rz-tabs button { flex: 1; height: 34px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); font-size: 14px; font-weight: 600; }
   .rz-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line); }
-  .rz { display: block; height: auto; }
+  .rz { display: block; height: auto; padding:8px 12px }
   .rz[data-pane="edit"] .rz-view, .rz[data-pane="view"] .rz-edit { display: none; }
   .rz-edit { border: 0; }
   #src { min-height: 70vh; flex: none; }

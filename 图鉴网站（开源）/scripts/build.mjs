@@ -9,7 +9,7 @@
 //   data/terms.js                     词条数据，首页直接读取
 //   demos/<期>-<序号>.html             单个词条的演示页（首页用 iframe 嵌入）
 //   episodes/<期>/index.html           整期动画页（首页「看整期动画」链接）
-import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, renameSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -20,82 +20,83 @@ const episodes = JSON.parse(readFileSync(join(ROOT, 'episodes.json'), 'utf8'));
 // 按编号找到仓库根目录的「EPxx 主题/」文件夹，再找其中以 suffix 结尾的文件
 const epDirs = readdirSync(REPO, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 function epFile(id, suffix) {
-  const dir = epDirs.find((n) => n.startsWith(id + ' '));
+  const matches = epDirs.filter((n) => n.startsWith(id + ' '));
+  if (matches.length > 1) throw new Error(id + ' 对应多个素材目录');
+  const [dir] = matches;
   if (!dir) throw new Error(`${id}：仓库根目录找不到「${id} 主题」文件夹`);
   const file = readdirSync(join(REPO, dir)).find((f) => f.endsWith(suffix));
   if (!file) throw new Error(`${id}：「${dir}」里找不到「… ${suffix}」`);
   return join(REPO, dir, file);
 }
 
-// 取出 <div class="cell"> 开始、与之配对的 </div> 结束的整段
-function extractCells(html) {
+function extractCells(html, episode) {
   const cells = [];
-  let from = 0;
-  for (;;) {
-    const start = html.indexOf('<div class="cell">', from);
-    if (start < 0) break;
-    const tag = /<\/?div\b[^>]*>/g;
-    tag.lastIndex = start;
-    let depth = 0, m;
-    while ((m = tag.exec(html))) {
-      depth += m[0].startsWith('</') ? -1 : 1;
-      if (depth === 0) break;
-    }
-    cells.push(html.slice(start, tag.lastIndex));
-    from = tag.lastIndex;
+  const open = /<div class="cell">/g;
+  let start;
+  while ((start = open.exec(html))) {
+    const tags = /<\/?div\b[^>]*>/g;
+    tags.lastIndex = open.lastIndex;
+    let depth = 1;
+    let tag;
+    while (depth && (tag = tags.exec(html))) depth += tag[0].startsWith('</') ? -1 : 1;
+    if (depth) throw new Error(episode + ' 的宫格标签没有闭合');
+    cells.push(html.slice(start.index, tags.lastIndex));
+    open.lastIndex = tags.lastIndex;
   }
   return cells;
 }
 
-function parsePost(md) {
-  const lines = [...md.matchAll(/^(\d)️?⃣\s*([^，]+)，(.+)$/gmu)].map((m) => {
-    const [say, example] = m[3].split(/，(?=比如)/);
-    return { en: m[2].trim(), say: say.trim(), example: example?.trim() ?? '' };
-  });
-  const prompts = {};
-  for (const m of md.matchAll(/\*\*\d\.\s*(.+?)（[^）]*）\*\*\s*\n>\s*(.+)/g)) prompts[m[1].trim()] = m[2].trim();
+function parsePost(md, episode) {
+  const lines = new Map();
+  const prompts = new Map();
+  function add(map, name, value, field) {
+    if (map.has(name)) throw new Error(episode + ' ' + name + ' 重复的' + field);
+    map.set(name, value);
+  }
+  for (const m of md.matchAll(/^\d️?⃣[^\S\r\n]*([^，\r\n]+)，([^\r\n]+)$/gmu)) {
+    const [say, example = ''] = m[2].split(/，(?=比如)/);
+    add(lines, m[1].trim(), { say: say.trim(), example: example.trim() }, '解释');
+  }
+  for (const m of md.matchAll(/^\*\*\d+\.\s*([^（\r\n]+)（([^）\r\n]+)）\*\*[^\S\n]*\n>[^\S\r\n]*([^\r\n]+)/gm)) {
+    add(prompts, m[1].trim(), { zh: m[2].trim(), text: m[3].trim() }, '提示词');
+  }
   return { lines, prompts };
 }
 
-const demoShell = (style, cell, title) => `<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
-<style>
+function demoShell(style, cell, title) {
+  return `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title}</title><style>
 ${style}
-/* 演示页：只显示一个宫格，按 iframe 宽度等比缩放 */
-html, body { background: transparent; }
-body { display: block; min-height: 0; margin: 0; overflow: hidden; }
-#demo { width: 456px; transform-origin: 0 0; }
-#demo .cell { display: block; }
-#demo .label-group { display: none; }
-#demo .sandbox { box-shadow: none; border: 0; border-radius: 0; }
-</style>
-</head>
-<body>
-<div id="demo">${cell}</div>
-<script>
-  // 演示宫格按 456px 设计，这里按窗口宽度等比缩放
-  (function fit() {
-    document.getElementById('demo').style.transform = 'scale(' + innerWidth / 456 + ')';
-    addEventListener('resize', fit, { once: true });
-  })();
-</script>
-</body>
-</html>
-`;
-
-for (const d of ['demos', 'episodes', 'data']) {
-  rmSync(join(ROOT, d), { recursive: true, force: true });
-  mkdirSync(join(ROOT, d), { recursive: true });
+html,body { background:transparent }
+body { display:block; margin:0; min-height:0; overflow:hidden }
+#demo { width:456px; transform-origin:0 0 }
+#demo .cell { display:block }
+#demo .label-group { display:none }
+#demo .sandbox { box-shadow:none; border:0; border-radius:0 }
+html.rest #demo *, html.rest #demo *::before, html.rest #demo *::after { animation-play-state:paused !important }
+@media(prefers-reduced-motion:reduce) {
+  #demo *, #demo *::before, #demo *::after { animation-delay:-1.8s !important }
+  html:not(.play) #demo *, html:not(.play) #demo *::before, html:not(.play) #demo *::after { animation-play-state:paused !important }
 }
-// 标志只在组件库存一份，图鉴构建时拷过来用
-copyFileSync(join(ROOT, '..', '组件库', 'assets', 'logo.svg'), join(ROOT, 'data', 'logo.svg'));
+.playback { position:fixed; right:6px; bottom:6px; z-index:100; background:#fff; color:#222; border:1px solid #aaa; border-radius:12px; padding:4px 10px; font:12px system-ui }
+@media(prefers-reduced-motion:no-preference) { .playback { display:none } }
+</style></head><body><div id="demo">${cell}</div><button class="playback" aria-pressed="false">播放动画</button>
+<script>
+const root = document.documentElement;
+function fit() { document.getElementById('demo').style.transform = 'scale(' + innerWidth / 456 + ')' }
+fit();
+addEventListener('resize', fit);
+const playback = document.querySelector('.playback');
+playback.onclick = () => {
+  const play = root.classList.toggle('play');
+  playback.setAttribute('aria-pressed', String(play));
+  playback.textContent = play ? '暂停动画' : '播放动画';
+};
+new IntersectionObserver(([entry]) => root.classList.toggle('rest', !entry.isIntersecting)).observe(document.querySelector('.sandbox'));
+</script></body></html>\n`;
+}
 
-// 每个术语对应「江月 UI」（../组件库）里一个真正能用的组件，卡片上的「看代码」显示它的代码。
-// 组件 id 默认由英文名转成小写连字符，个别名字不一致的写在这里。
 const KIT = join(ROOT, '..', '组件库', 'components');
 const ALIAS = { 'Sticky': 'sticky-header', 'Hamburger Toggle': 'hamburger-menu' };
 const kitId = (en) => ALIAS[en] ?? en.toLowerCase().replace(/&/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -106,27 +107,83 @@ function kitCode(en) {
   return { kit: id, code: raw.replace(/^\s*<!--[\s\S]*?-->\s*/, '').trimEnd() + '\n' };
 }
 
-const terms = [];
-for (const ep of episodes) {
-  const page = epFile(ep.id, '动画网页.html');
-  mkdirSync(join(ROOT, 'episodes', ep.id));
-  copyFileSync(page, join(ROOT, 'episodes', ep.id, 'index.html'));
-  const html = readFileSync(page, 'utf8');
-  const { lines, prompts } = parsePost(readFileSync(epFile(ep.id, '发布文案.md'), 'utf8'));
-  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
-  const cells = extractCells(html);
-  if (cells.length !== 6) throw new Error(`${ep.id}: 应有 6 个宫格，实际 ${cells.length}`);
-  cells.forEach((cell, i) => {
-    const en = cell.match(/class="term-en">([^<]+)</)[1];
-    const zh = cell.match(/class="term-zh">([^<]+)</)[1];
-    const line = lines.find((l) => l.en === en) ?? {};
-    const id = `${ep.id}-${i + 1}`;
-    writeFileSync(join(ROOT, 'demos', `${id}.html`), demoShell(style, cell, `${en} · ${zh}`));
-    terms.push({ id, episode: ep.id, en, zh, say: line.say ?? '', example: line.example ?? '', prompt: prompts[en] ?? '', demo: `demos/${id}.html`, ...kitCode(en) });
-  });
+function generate(stage) {
+  const ids = new Set();
+  const terms = [];
+  mkdirSync(join(stage, 'demos'));
+  mkdirSync(join(stage, 'data'));
+  mkdirSync(join(stage, 'episodes'));
+  for (const asset of ['logo.svg', 'catalog.css']) copyFileSync(join(REPO, '组件库/assets', asset), join(stage, 'data', asset));
+  for (const ep of episodes) {
+    if (!/^EP\d+$/.test(ep.id) || ids.has(ep.id)) throw new Error('无效或重复的期号 ' + ep.id);
+    ids.add(ep.id);
+    const page = epFile(ep.id, '动画网页.html');
+    mkdirSync(join(stage, 'episodes', ep.id));
+    copyFileSync(page, join(stage, 'episodes', ep.id, 'index.html'));
+    const html = readFileSync(page, 'utf8');
+    const { lines, prompts } = parsePost(readFileSync(epFile(ep.id, '发布文案.md'), 'utf8').replace(/\r\n/g, '\n'), ep.id);
+    const style = html.match(/<style>([\s\S]*?)<\/style>/)?.[1];
+    if (!style) throw new Error(ep.id + ' 缺少演示样式');
+    const cells = extractCells(html, ep.id);
+    if (cells.length !== 6) throw new Error(ep.id + ' 应有 6 个宫格，实际 ' + cells.length);
+    const names = new Set();
+    cells.forEach((cell, i) => {
+      const id = ep.id + '-' + (i + 1);
+      const en = cell.match(/class="term-en">([^<]+)</)?.[1].trim();
+      const zh = cell.match(/class="term-zh">([^<]+)</)?.[1].trim();
+      if (!en || !zh || names.has(en)) throw new Error(id + ' 缺少中英文名或术语重复 ' + (en ?? ''));
+      names.add(en);
+      const line = lines.get(en);
+      const prompt = prompts.get(en);
+      if (!line?.say) throw new Error(ep.id + ' ' + en + ' 缺少解释');
+      if (!prompt?.text) throw new Error(ep.id + ' ' + en + ' 缺少提示词');
+      if (prompt.zh.replace(/\s/g, '') !== zh.replace(/\s/g, '')) throw new Error(id + ' ' + en + ' 中文名不一致');
+      const demo = 'demos/' + id + '.html';
+      writeFileSync(join(stage, demo), demoShell(style, cell, en + ' · ' + zh));
+      terms.push({ id, episode: ep.id, en, zh, ...line, prompt: prompt.text, demo, ...kitCode(en) });
+    });
+    if (lines.size !== 6 || prompts.size !== 6) throw new Error(ep.id + ' 文案包含多余词条');
+  }
+  const data = { episodes, terms };
+  writeFileSync(join(stage, 'data/terms.js'), 'window.GLOSSARY = ' + JSON.stringify(data) + ';\n');
+  return { episodes: episodes.length, terms: terms.length };
 }
 
-const data = { episodes: episodes.map(({ id, series_no, theme, title, type, keywords }) => ({ id, series_no, theme, title, type, keywords })), terms };
-// 输出 .js 而不是 .json：直接双击 index.html（file://）时浏览器不能 fetch 本地 JSON
-writeFileSync(join(ROOT, 'data/terms.js'), `window.GLOSSARY = ${JSON.stringify(data)};\n`);
-console.log(`✓ ${episodes.length} 期 / ${terms.length} 个词条`);
+function publish() {
+  const lock = join(ROOT, '.catalog-build.lock');
+  mkdirSync(lock);
+  let stage;
+  let preserveBackup = false;
+  try {
+    stage = mkdtempSync(join(ROOT, '.catalog-stage-'));
+    const result = generate(stage);
+    const targets = ['episodes', 'demos', 'data'];
+    const changes = [];
+    try {
+      for (const name of targets) {
+        const dest = join(ROOT, name);
+        const backup = join(stage, 'backup-' + changes.length);
+        const previous = existsSync(dest);
+        if (previous) renameSync(dest, backup);
+        const item = { dest, backup, previous, installed: false };
+        changes.push(item);
+        renameSync(join(stage, name), dest);
+        item.installed = true;
+      }
+    } catch (error) {
+      preserveBackup = true;
+      for (const item of changes.reverse()) {
+        if (item.installed) rmSync(item.dest, { recursive: true, force: true });
+        if (item.previous) renameSync(item.backup, item.dest);
+      }
+      preserveBackup = false;
+      throw error;
+    }
+    console.log('✓ ' + result.episodes + ' 期 / ' + result.terms + ' 个词条');
+  } finally {
+    if (stage && !preserveBackup) rmSync(stage, { recursive: true, force: true });
+    rmSync(lock, { recursive: true, force: true });
+  }
+}
+
+publish();

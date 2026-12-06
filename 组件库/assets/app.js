@@ -271,11 +271,13 @@ addEventListener('message', (e) => {
   else if (e.data?.jyFit) { measured.add(t.dataset.id); setFit(t.dataset.id, ...e.data.jyFit); }
 });
 const fit = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
-function card(c) {
-  return `<article class="card">
+function card(c, pick) {
+  const featured = pick === true;
+  return `<article class="card catalog-item"><div class="mount">
     <div class="thumb" data-id="${c.id}"${vwOf(c) ? ` style="--vw:${vwOf(c)}"` : ''}><div class="poster" aria-hidden="true"></div>
-<span class="live">点一下，换你来玩</span></div>
-    <div class="card-body"><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
+<span class="live">点一下，换你来玩</span></div></div>
+    <div class="card-body"><span class="scope">${featured ? "精选 · " : ""}${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
+      ${featured ? `<p>${esc(c.lead)}</p>` : ''}
       <div class="card-actions"><button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
   </article>`;
 }
@@ -350,7 +352,7 @@ function markSel() {
 function choose(i) {
   const h = hits[i]; if (!h) return;
   closeLayers();
-  if (h.v) { pendingFeel = h.feel; if (location.hash === '#home' || !location.hash) route(); else location.hash = 'home'; }
+  if (h.v) { pendingFeel = h.feel; if (location.hash === '#home') route(); else location.hash = 'home'; }
   else location.hash = h.cat ? 'cat-' + h.cat.id : h.c.id;
 }
 $('#q').addEventListener('input', renderResults);
@@ -407,9 +409,8 @@ function renderHome() {
   const epItems = components.filter((c) => c.episode);
   $('#main').innerHTML = `
   <section class="hero" id="translator">
-    <div class="eyebrow">江月 UI 设计 · 给 AI 描述界面的词典</div>
-    <h1 class="h1">说对一个词，<br class="m-br">AI 就懂你的<em>审美</em></h1>
-    <p class="lead">对 AI 说“不高级”，它只能瞎猜。说出你对界面的感觉，这里帮你换成专业词，再给你一句能直接发给 AI 的话。</p>
+    <h1 class="h1">感觉翻译器</h1>
+    <p class="lead">输入你对界面的感觉，找到对应的设计术语和可以发给 AI 的提示词。</p>
     <div class="feel-box">
       <label class="feel-input"><span>我觉得界面</span><input id="feel" placeholder="不高级、太乱、点了没反应…" autocomplete="off" enterkeyhint="search"></label>
       <div class="chips">${feels.map((f) => `<button type="button" class="chip">${esc(f)}</button>`).join('')}</div>
@@ -472,8 +473,11 @@ function groupedList(cats) {
 function fillLazy() {
   const grids = $$('[data-lazy]');
   grids.forEach((g) => {
-    const cols = getComputedStyle(g).gridTemplateColumns.split(' ').length, w = g.clientWidth / cols;
-    g.style.minHeight = Math.ceil(catById[g.dataset.lazy].count / cols) * (w / 1.6 + 76) + 'px';
+    const style = getComputedStyle(g);
+    const cols = style.gridTemplateColumns.split(' ').length;
+    const width = (g.clientWidth - (cols - 1) * parseFloat(style.columnGap)) / cols;
+    const rows = Math.ceil(catById[g.dataset.lazy].count / cols);
+    g.style.minHeight = rows * (width / 1.34 + 108) + (rows - 1) * parseFloat(style.rowGap) + 'px';
   });
   const fill = (g) => { lazyGrids.unobserve(g); g.innerHTML = inCat(g.dataset.lazy).map(card).join(''); g.style.minHeight = ''; hydrate(g); };
   lazyGrids.disconnect();
@@ -481,9 +485,13 @@ function fillLazy() {
   lazyGrids.fill = fill;
 }
 function renderAll() {
-  $('#main').innerHTML = `<header class="page-head"><h1 class="h1">词典</h1><p class="lead">${DICT_N} 个界面术语，分成 ${dictCats.length} 个主题。鼠标放在卡片上能直接玩预览，点名字看代码。</p></header>
+  const picks = ['aurora-background', 'particle-burst'].map(id => byId[id]).filter(Boolean);
+  $('#main').innerHTML = `<header class="page-head"><h1 class="h1">界面组件词典</h1>
+    <p class="lead">${dictCats.length} 个主题，${DICT_N} 个界面术语与案例。看实时预览，打开词条取代码，或复制提示词给 AI。</p></header>
     ${filterBar()}
+    <section class="spotlights" aria-label="精选组件">${picks.map(c => card(c, true)).join('')}</section>
     ${groupedList(dictCats)}${foot()}`;
+  hydrate($('.spotlights'));
   fillLazy();
   document.title = '词典 · 江月 UI';
 }
@@ -588,12 +596,13 @@ function renderDetail(c) {
 
 /* ---------------- 路由 ---------------- */
 function route() {
-  const h = decodeURIComponent(location.hash.slice(1)) || 'home', keepScroll = h === 'translator' || pendingFeel;
+  const h = decodeURIComponent(location.hash.slice(1)) || 'all', keepScroll = h === 'translator' || pendingFeel;
   let tab = 'home', curCat = '';
   if (byId[h] && (byId[h].code == null || byId[h].prompt == null)) { // 词条页要用代码和那句话：先加载它所在主题的文件，再画页面
     withCode(byId[h]).then(() => byId[h].code != null && route(), () => toast('网络不太好，代码没加载出来，刷新试试'));
     return;
   }
+  $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
   if (byId[h]) { renderDetail(byId[h]); curCat = byId[h].cat; tab = secOf(curCat)?.hash || 'all'; }
   else if (h.startsWith('cat-') && catById[h.slice(4)]) { renderCategory(catById[h.slice(4)]); curCat = h.slice(4); tab = secOf(curCat)?.hash || 'all'; }
   else if (h === 'sites' || h.startsWith('sites-')) { renderSites(h.slice(6)); tab = 'sites'; }

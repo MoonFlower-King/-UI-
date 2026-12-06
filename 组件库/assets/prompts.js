@@ -133,7 +133,7 @@ const fit = new ResizeObserver((es) => es.forEach((e) => e.target.style.setPrope
 
 function card(it) {
   return `<article class="card mix-card" data-card="${it.id}">
-    <div class="thumb" data-toggle="${it.id}"><div class="poster" data-id="${it.id}" aria-hidden="true"></div><span class="tick" aria-hidden="true">✓</span>${it.layout ? `<span class="lay">版式 · ${esc(layouts[it.layout])}</span>` : ''}</div>
+    <div class="mix-mount"><div class="thumb" data-toggle="${it.id}"><div class="poster" data-id="${it.id}" aria-hidden="true"></div><span class="tick" aria-hidden="true">✓</span>${it.layout ? `<span class="lay">版式 · ${esc(layouts[it.layout])}</span>` : ''}</div></div>
     <div class="mix-body">
       <div class="mix-title"><h3>${esc(it.zh)}<small>${esc(it.en)}</small></h3><button class="pick-btn" data-toggle="${it.id}"></button></div>
       <p class="mix-lead">${esc(it.lead)}</p>
@@ -158,9 +158,8 @@ function syncCards() {
 
 function renderMain() {
   $('#main').innerHTML = `<header class="page-head mix-hero">
-      <div class="eyebrow">江月 UI 设计 · 试做中</div>
       <h1 class="h1">提示词调配台</h1>
-      <p class="lead">做视频、出图、做网站，最难的是跟 AI 说清楚「要什么样」。这里每个词都配一段会动的预览，看准了就勾上，右边自动拼成一段中英文提示词。每个词还写了<em>容易用错的地方</em>，别人的合集里几乎没有。</p>
+      <p class="lead">浏览视频、图像和网站风格的预览，选中词条，组合成一段中英文提示词。</p>
     </header>
     <nav class="filter mix-filter" aria-label="跳到分类">${kinds.map((k) => `<a href="#k-${k.id}">${esc(k.name)}<small>${items.filter((it) => groupById[it.group].kind === k.id).length}</small></a>`).join('')}
       <input class="mix-search" type="search" placeholder="搜名字、别名或感觉，比如 复古" aria-label="搜索词条">
