@@ -84,9 +84,11 @@ html.rest #demo *, html.rest #demo *::before, html.rest #demo *::after { animati
 </style></head><body><div id="demo">${cell}</div><button class="playback" aria-pressed="false">播放动画</button>
 <script>
 const root = document.documentElement;
-function fit() { document.getElementById('demo').style.transform = 'scale(' + innerWidth / 456 + ')' }
-fit();
-addEventListener('resize', fit);
+const demo = document.getElementById('demo');
+new ResizeObserver(([entry]) => {
+  const width = entry.contentRect.width;
+  if (width > 0) demo.style.transform = 'scale(' + width / 456 + ')';
+}).observe(root);
 const playback = document.querySelector('.playback');
 playback.onclick = () => {
   const play = root.classList.toggle('play');

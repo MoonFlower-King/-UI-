@@ -19,7 +19,7 @@
   function card(t, featured) {
     const ep = byEpisode.get(t.episode);
     return `<article class="${featured ? 'feature' : 'card'}" ${featured ? '' : 'id="' + t.id + '"'} data-term="${t.id}" data-theme="${t.episode}">
-      <div class="stage"><iframe src="${escape(t.demo)}" title="${escape(t.zh)}动画演示" loading="lazy" sandbox="allow-scripts"></iframe></div>
+      <div class="stage"></div>
       <div class="body"><div class="meta">${featured ? '精选 · ' : ''}${escape(ep.theme)}</div>
       <h3 class="zh">${escape(t.zh)}</h3><div class="en" lang="en">${escape(t.en)}</div>
       <p class="say">${escape(t.say)}</p>${!featured && t.example ? '<p class="eg">' + escape(t.example) + '</p>' : ''}
@@ -29,6 +29,20 @@
   }
   $('#features').innerHTML = features.map(t => card(t, true)).join('');
   $('#list').innerHTML = terms.map(t => card(t, false)).join('');
+  // 只在距视口一小段距离时创建演示页，筛选后出现的卡片也由同一个观察器处理。
+  const previews = new IntersectionObserver(entries => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting || target.closest('[hidden]')) continue;
+      const term = byId.get(target.closest('[data-term]').dataset.term);
+      const frame = document.createElement('iframe');
+      frame.title = term.zh + '动画演示';
+      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.src = term.demo;
+      target.append(frame);
+      previews.unobserve(target);
+    }
+  }, { rootMargin: '120px 0px' });
+  document.querySelectorAll('.stage').forEach(stage => previews.observe(stage));
   const cards = [...$('#list').children];
   function render() {
     const q = $('#q').value.trim().toLowerCase();

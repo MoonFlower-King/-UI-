@@ -3,7 +3,7 @@
 //       #sites 「个人网站」栏目 · #sites-<风格 id> 只看一种风格 · #resumes 「简历模板」栏目
 //       （栏目里的主题在 categories.json 写了 "section"，栏目本身登记在下面的 SECTIONS）
 // 搜索不占路由：按 / 或 Ctrl/⌘+K 打开搜索面板，手机上点底部「搜索」。
-const { categories, components, vague, siteStyles = [] } = window.UI_KIT;
+const { categories, components, vague, siteStyles = [], featuredIds = [] } = window.UI_KIT;
 const byId = Object.fromEntries(components.map((c) => [c.id, c]));
 const catById = Object.fromEntries(categories.map((c) => [c.id, c]));
 const inCat = (id) => components.filter((x) => x.cat === id);
@@ -41,8 +41,8 @@ function loadData(dir, cat) {
     document.head.append(s);
   });
 }
-// 要代码的地方（卡片首帧、词条页）也一定要那句话，两个文件一起加载
-const withCode = (c) => (c.code != null && c.prompt != null ? Promise.resolve(c) : Promise.all([loadData('code', c.cat), loadData('text', c.cat)]).then(() => c));
+// 预览只读取组件代码，详情页另外加载提示词。
+const withCode = (c) => c.code != null ? Promise.resolve(c) : loadData('code', c.cat).then(() => c);
 // 只要那句话（篮子、卡片上的「复制提示词」）：只加载很小的 text 文件
 const withText = (ids) => Promise.all([...new Set(ids.map((id) => byId[id]).filter((c) => c.prompt == null).map((c) => c.cat))].map((cat) => loadData('text', cat)));
 const feels = vague.map((v) => v.vague.split(/\s*\/\s*/)[0]);
@@ -90,6 +90,7 @@ $$('.overlay').forEach((o) => o.addEventListener('click', (e) => { if (e.target 
 
 /* ---------------- 提示词篮子 ---------------- */
 let basket = store.get('jy-basket', []).filter((id) => byId[id]);
+let basketDirty = true;
 const inBasket = (id) => basket.includes(id);
 function setBasket(next, bump) {
   basket = next; store.set('jy-basket', basket);
@@ -98,7 +99,8 @@ function setBasket(next, bump) {
     if (bump) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); }
   });
   $$('[data-add]').forEach(syncAddBtn);
-  renderBasket();
+  basketDirty = true;
+  if (!$('#basket').hidden) renderBasket();
 }
 function toggleBasket(id) {
   const on = !inBasket(id);
@@ -115,6 +117,7 @@ const basketPrompt = () => basket.length
 function renderBasket() {
   // 篮子里有词的那句话还没下载（比如上次放进去的）：先显示「载入中」，下载完再画一遍
   const ready = basket.every((id) => byId[id].prompt != null);
+  basketDirty = !ready;
   if (!ready) withText(basket).then(renderBasket, () => toast('网络不太好，提示词没加载出来，刷新试试'));
   $('#basket-list').innerHTML = basket.length
     ? basket.map((id) => `<li><span>${esc(byId[id].zh)}<small>${esc(byId[id].en)}</small></span><button class="icon-btn" data-remove="${id}" aria-label="移出 ${esc(byId[id].zh)}"><svg viewBox="0 0 20 20"><path d="m6 6 8 8M14 6l-8 8"/></svg></button></li>`).join('')
@@ -122,7 +125,10 @@ function renderBasket() {
   $('#basket-text').value = ready ? basketPrompt() : '正在载入提示词…';
   $('#basket-copy').disabled = !basket.length || !ready;
 }
-const openBasket = () => openLayer($('#basket'));
+function openBasket() {
+  openLayer($('#basket'));
+  if (basketDirty) renderBasket();
+}
 $('#basket-btn').onclick = openBasket;
 $('#basket-list').onclick = (e) => { const b = e.target.closest('[data-remove]'); if (b) toggleBasket(b.dataset.remove); };
 $('#basket-clear').onclick = () => { setBasket([]); toast('篮子已清空'); };
@@ -485,7 +491,7 @@ function fillLazy() {
   lazyGrids.fill = fill;
 }
 function renderAll() {
-  const picks = ['aurora-background', 'particle-burst'].map(id => byId[id]).filter(Boolean);
+  const picks = featuredIds.map(id => byId[id]).filter(Boolean);
   $('#main').innerHTML = `<header class="page-head"><h1 class="h1">界面组件词典</h1>
     <p class="lead">${dictCats.length} 个主题，${DICT_N} 个界面术语与案例。看实时预览，打开词条取代码，或复制提示词给 AI。</p></header>
     ${filterBar()}
@@ -599,7 +605,9 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'all', keepScroll = h === 'translator' || pendingFeel;
   let tab = 'home', curCat = '';
   if (byId[h] && (byId[h].code == null || byId[h].prompt == null)) { // 词条页要用代码和那句话：先加载它所在主题的文件，再画页面
-    withCode(byId[h]).then(() => byId[h].code != null && route(), () => toast('网络不太好，代码没加载出来，刷新试试'));
+    Promise.all([withCode(byId[h]), withText([h])]).then(() => {
+      if (decodeURIComponent(location.hash.slice(1)) === h) route();
+    }, () => toast('网络不太好，词条没加载出来，刷新试试'));
     return;
   }
   $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
