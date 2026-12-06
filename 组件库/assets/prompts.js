@@ -137,16 +137,18 @@ function card(it) {
     <div class="mix-body">
       <div class="mix-title"><h3>${esc(it.zh)}<small>${esc(it.en)}</small></h3><button class="pick-btn" data-toggle="${it.id}"></button></div>
       <p class="mix-lead">${esc(it.lead)}</p>
-      <details data-text="${it.id}"><summary>提示词 · 容易用错的地方</summary>${hasText(it.id) ? textBody(it) : '<p class="mix-loading">正在载入…</p>'}</details>
+      <work-prompt data-mix="${it.id}" data-value="${esc(it.prompt || '')}"></work-prompt><button class="btn sm" data-copy-one="${it.id}">复制中文提示词</button><details data-text="${it.id}"><summary>英文提示词与使用说明</summary>${hasText(it.id) ? textBody(it) : '<p class="mix-loading">正在载入…</p>'}</details>
     </div></article>`;
 }
 // 卡片折叠区里的提示词全文：这一组的全文下载好之后填进去
-const textBody = (it) => `<dl><dt>中文</dt><dd>${esc(it.prompt)}</dd><dt>English</dt><dd lang="en">${esc(it.promptEn)}</dd>
+const textBody = (it) => `<dl><dt>English</dt><dd lang="en">${esc(it.promptEn)}</dd>
         <dt class="warn">容易用错</dt><dd>${esc(it.avoid)}</dd>${it.tip ? `<dt>小贴士</dt><dd>${esc(it.tip)}</dd>` : ''}${it.alias ? `<dt>也叫</dt><dd>${it.alias.map(esc).join('、')}</dd>` : ''}</dl>
-        <button class="btn sm" data-copy-one="${it.id}">复制这一句</button>`;
+        <button class="btn sm" data-copy-en="${it.id}">复制英文提示词</button>`;
 function fillText(id) {
   const d = document.querySelector(`details[data-text="${id}"]`);
-  if (d) d.innerHTML = `<summary>提示词 · 容易用错的地方</summary>${textBody(byId[id])}`;
+  const excerpt = document.querySelector(`work-prompt[data-mix="${id}"]`);
+  if (excerpt) excerpt.setAttribute('data-value', byId[id].prompt);
+  if (d) d.innerHTML = `<summary>英文提示词与使用说明</summary>${textBody(byId[id])}`;
 }
 function syncCards() {
   $$('[data-card]').forEach((c) => {
@@ -159,15 +161,15 @@ function syncCards() {
 function renderMain() {
   $('#main').innerHTML = `<header class="page-head mix-hero">
       <h1 class="h1">提示词调配台</h1>
-      <p class="lead">浏览视频、图像和网站风格的预览，选中词条，组合成一段中英文提示词。</p>
+      <p class="lead">选中喜欢的效果，组合中英文提示词。</p>
     </header>
     <nav class="filter mix-filter" aria-label="跳到分类">${kinds.map((k) => `<a href="#k-${k.id}">${esc(k.name)}<small>${items.filter((it) => groupById[it.group].kind === k.id).length}</small></a>`).join('')}
       <input class="mix-search" type="search" placeholder="搜名字、别名或感觉，比如 复古" aria-label="搜索词条">
       <div class="mix-tags" role="group" aria-label="按标签筛选">${tagBar()}</div></nav>
     <p class="mix-none" hidden>没找到，换个词试试，比如中文名、英文名或「温暖」「科技」这类感觉。</p>
-    ${kinds.map((k) => { const gs = groups.filter((g) => g.kind === k.id); return `<section class="kind" id="k-${k.id}"><header class="kind-head"><h2 class="h2">${esc(k.name)}<small>${esc(k.en)}</small></h2><p>${esc(k.intro)}</p>
+    ${kinds.map((k) => { const gs = groups.filter((g) => g.kind === k.id); return `<section class="kind" id="k-${k.id}"><header class="kind-head"><h2 class="h2">${esc(k.name)}<small>${esc(k.en)}</small></h2>
       ${gs.length > 2 ? `<nav class="group-jump" aria-label="跳到分组">${gs.map((g) => `<a href="#g-${g.id}">${esc(g.name)}<small>${g.count}</small></a>`).join('')}</nav>` : ''}</header>
-      ${gs.map((g) => `<div class="group" id="g-${g.id}"><div class="group-head"><h2>${esc(g.name)}</h2><span class="rule">${g.pick === 'one' ? '单选' : '可多选'}</span><p>${esc(g.intro)}</p></div>
+      ${gs.map((g) => `<div class="group" id="g-${g.id}"><div class="group-head"><h2>${esc(g.name)}</h2><span class="rule">${g.pick === 'one' ? '单选' : '可多选'}</span></div>
         <div class="grid">${items.filter((it) => it.group === g.id).map(card).join('')}</div></div>`).join('')}</section>`; }).join('')}
     <footer class="site-foot"><span>江月 UI 设计 · MIT 开源</span><a href="index.html">江月 UI 词典</a><a href="../">UI 提示词图鉴</a><span>预览全部是原创代码；提示词为本站原创整理，可自由使用</span></footer>`;
   $$('.poster').forEach((p) => { painter.observe(p); runner.observe(p); });
@@ -228,7 +230,13 @@ function search(q) {
 
 document.addEventListener('click', (e) => {
   const t = e.target.closest('#main [data-toggle]'); if (t) toggle(t.dataset.toggle);
-  const c = e.target.closest('[data-copy-one]'); if (c) copy(lang === 'en' ? byId[c.dataset.copyOne].promptEn : byId[c.dataset.copyOne].prompt); // 按钮只在全文到了之后才出现
+  const button = e.target.closest('[data-copy-one], [data-copy-en]');
+  if (button) {
+    const it = byId[button.dataset.copyOne || button.dataset.copyEn];
+    const copyPrompt = () => copy(button.dataset.copyEn ? it.promptEn : it.prompt);
+    if (hasText(it.id)) copyPrompt();
+    else loadText(it.group).then(copyPrompt, () => toast('提示词加载失败，请再试一次'));
+  }
 });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') composer.classList.remove('open'); });
 

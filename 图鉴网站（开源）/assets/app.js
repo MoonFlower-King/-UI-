@@ -16,15 +16,17 @@
     chip(e.id, e.type, terms.filter(t => t.episode === e.id).length)).join('');
 
   function row(t) {
-    return `<article class="card" id="${t.id}" data-term="${t.id}">
+    return `<article class="card work" id="${t.id}" data-term="${t.id}">
       <div class="stage"></div>
       <div class="body"><h3><button class="zh" data-view="preview">${escape(t.zh)}</button></h3>
-        <p class="say">${escape(t.say)}</p><span class="en" lang="en">${escape(t.en)}</span></div>
-      <div class="actions"><button class="copy">复制提示词</button><button data-view="code">看代码</button></div>
+        <p class="say">${escape(t.say)}</p><span class="en" lang="en">${escape(t.en)}</span>
+      <work-prompt data-value="${escape(t.prompt)}"></work-prompt><div class="actions"><button class="copy">复制提示词</button><button data-view="code">看代码</button></div></div>
     </article>`;
   }
   $('#list').innerHTML = episodes.map(ep => {
-    const items = terms.filter(t => t.episode === ep.id);
+    // 首组从前后景运动最直观的视差示例开始。
+    const items = terms.filter(t => t.episode === ep.id)
+      .sort((a, b) => Number(b.id === 'EP01-3') - Number(a.id === 'EP01-3'));
     return `<section class="group"><header class="group-head"><h2>${escape(ep.theme)}</h2>
       <small>第 ${ep.series_no} 期</small><a href="episodes/${ep.id}/index.html" target="_blank" rel="noopener">整期动画 ↗</a>
       </header><div class="rows">${items.map(row).join('')}</div></section>`;

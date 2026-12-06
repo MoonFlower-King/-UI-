@@ -398,27 +398,3 @@ body:not(.dictionary-feed) .atlas-link { display:none }
 .dictionary-feed .group-head { align-items:baseline; flex-wrap:wrap; gap:6px 12px; padding:0 4px 10px; margin-bottom:12px; border-bottom:1px solid var(--line) }
 .dictionary-feed .group-head h2 { font-size:16px }
 .dictionary-feed .group-head a { font-size:12px; color:var(--ink-3); margin-left:auto }
-.dictionary-feed .browse .grid { display:block; border-radius:18px; border:1px solid var(--line); overflow:hidden; background:var(--surface) }
-.dictionary-feed .catalog-item { display:grid; grid-template-columns:84px minmax(0,1fr); align-items:center; gap:16px; padding:13px 20px; contain-intrinsic-size:auto 94px }
-.dictionary-feed .catalog-item + .catalog-item { border-top:1px solid var(--line) }
-.dictionary-feed .catalog-item:hover { background:color-mix(in srgb,var(--surface-2) 28%,var(--surface)) }
-.dictionary-feed .catalog-item .mount { aspect-ratio:1.45; border-radius:10px; overflow:hidden }
-.dictionary-feed .mount .thumb { width:94%; border-radius:3px; box-shadow:none }
-.dictionary-feed .catalog-item .card-body { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 12px; padding:0; align-items:center }
-.dictionary-feed .catalog-item .scope,.dictionary-feed .thumb .live { display:none }
-.dictionary-feed .card-title { grid-column:1; grid-row:1; overflow:visible }
-.dictionary-feed .card-title a { width:fit-content; font-size:16px }
-.dictionary-feed .card-title a::after { content:none }
-.dictionary-feed .card-title small { font-size:12px; font-weight:400 }
-.dictionary-feed .row-lead { grid-column:1; grid-row:2; margin:0; color:var(--ink-2); font-size:13px }
-.dictionary-feed .card-actions { grid-column:2; grid-row:1/3; display:grid; justify-items:end; margin:0; gap:2px }
-.dictionary-feed .glass-btn { background:none; color:var(--ink-3); min-height:26px; font-size:12px; border-color:transparent }
-.dictionary-feed .glass-btn[data-copy] { background:transparent; color:var(--ink); border-color:var(--line) }
-.dictionary-feed .glass-btn[aria-pressed=true] { color:var(--accent-ink); background:var(--accent-soft) }
-@media(max-width:640px) {
-  .dictionary-feed .h1 { font-size:25px }
-  .dictionary-feed .catalog-item { grid-template-columns:52px minmax(0,1fr); gap:10px; padding:12px }
-  .dictionary-feed .catalog-item .card-body { gap:2px 6px }
-  .dictionary-feed .card-title a { font-size:15px }
-  .dictionary-feed .glass-btn { padding:4px 6px; font-size:11px }
-}

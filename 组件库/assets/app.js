@@ -80,7 +80,7 @@ function guard() {
   };
 }
 const BASE = '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<style>html,body{height:100%}body{margin:0;min-height:100%;display:grid;place-items:center;background:#FAFAFA;color:#18181B;' +
+  '<style>html,body{height:100%}body{margin:0;min-height:100%;display:grid;place-items:safe center;background:#FAFAFA;color:#18181B;' +
   `font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif}</style><script>(${guard})()<\/script>\n`;
 
 // 浮层（搜索面板、篮子）：打开时锁住页面滚动，点遮罩或按 Esc 关闭
@@ -184,7 +184,7 @@ function measurePoster(id, host, root) {
 }
 
 // 静态首帧：:root / html / body 上的样式改挂到 Shadow DOM 的宿主上
-const POSTER_CSS = ':host{all:initial;display:grid;place-items:center;width:100%;height:100%;background:#FAFAFA;color:#18181B;' +
+const POSTER_CSS = ':host{all:initial;display:grid;place-items:safe center;width:100%;height:100%;background:#FAFAFA;color:#18181B;' +
   'font-family:-apple-system,BlinkMacSystemFont,"Inter","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}' +
   '*,*::before,*::after{animation-play-state:paused!important;transition:none!important}';
 function paintPoster(t) {
@@ -278,17 +278,29 @@ addEventListener('message', (e) => {
 });
 const fit = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
 function card(c) {
-  return `<article class="card catalog-item"><div class="mount">
+  const showcase = document.querySelector('.shell').classList.contains('browse');
+  return `<article class="card catalog-item${showcase ? ' work' : ''}"><div class="mount">
     <div class="thumb" data-id="${c.id}"${vwOf(c) ? ` style="--vw:${vwOf(c)}"` : ''}><div class="poster" aria-hidden="true"></div>
 <span class="live">点一下，换你来玩</span></div></div>
     <div class="card-body"><span class="scope">${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
-      ${dictionaryFeed() ? `<p class="row-lead">${esc(c.lead)}</p>` : ''}
+      ${showcase ? `<work-prompt data-item="${c.id}"></work-prompt>` : ''}
       <div class="card-actions"><button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
   </article>`;
 }
 // 换页时上一页的卡片都被删掉了，把它们从播放名单里清出去
 function forget() { [...inView].forEach((t) => { if (!t.isConnected) inView.delete(t); }); [...playing].forEach((t) => { if (!t.isConnected) stop(t); }); }
+const promptObserver = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting) continue;
+    promptObserver.unobserve(target);
+    const id = target.dataset.item;
+    withText([id]).then(() => target.setAttribute('data-value', byId[id].prompt), () => {
+      target.textContent = '提示词加载失败，点复制提示词可重试。';
+    });
+  }
+}, {rootMargin: '160px'});
 function hydrate(root) {
+  $$('work-prompt', root).forEach(p => promptObserver.observe(p));
   forget();
   $$('.thumb', root).forEach((t) => {
     const cardEl = t.closest('.card');
@@ -468,7 +480,6 @@ function filterBar(curId, sec) {
 }
 const lazyGrids = new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && lazyGrids.fill(e.target)), { rootMargin: '1600px 0px' });
 // 按主题分组的长列表（词典全部、个人网站全部）：每组先放等高的空格子，快滚到时（提前约两屏）才真正生成卡片
-function dictionaryFeed() { return document.body.classList.contains('dictionary-feed'); }
 function groupedList(cats) {
   return cats.map((c) => `<section class="group"><div class="group-head"><h2>${esc(shortName(c))}</h2><p>${esc(c.intro)}</p><a href="#cat-${c.id}">只看这个主题</a></div>
       <div class="grid" data-lazy="${c.id}"></div></section>`).join('');
@@ -476,18 +487,13 @@ function groupedList(cats) {
 function fillLazy() {
   const grids = $$('[data-lazy]');
   grids.forEach((g) => {
-    if (dictionaryFeed()) {
-      g.style.minHeight = catById[g.dataset.lazy].count * 94 + 'px';
-      return;
-    }
-    const style = getComputedStyle(g);
-    const cols = style.gridTemplateColumns.split(' ').length;
-    const width = (g.clientWidth - (cols - 1) * parseFloat(style.columnGap)) / cols;
-    const rows = Math.ceil(catById[g.dataset.lazy].count / cols);
-    g.style.minHeight = rows * (width / 1.34 + 108) + (rows - 1) * parseFloat(style.rowGap) + 'px';
+    const wide = matchMedia('(min-width: 1001px)').matches;
+    const previewWidth = g.clientWidth * (wide ? 0.64 : 1);
+    g.style.minHeight = catById[g.dataset.lazy].count * (previewWidth / 1.6 + (wide ? 24 : 160)) + 'px';
   });
   const fill = (g) => { lazyGrids.unobserve(g); g.innerHTML = inCat(g.dataset.lazy).map(card).join(''); g.style.minHeight = ''; hydrate(g); };
   lazyGrids.disconnect();
+  if (grids.length) fill(grids.shift());
   grids.forEach((g) => lazyGrids.observe(g));
   lazyGrids.fill = fill;
 }
@@ -506,7 +512,7 @@ function renderSites(styleId) {
   $('#main').innerHTML = `<header class="page-head"><div class="crumb"><a href="#sites">个人网站</a>${st ? ` / ${esc(st.zh)}` : ''}</div>
       <h1 class="h1">${st ? esc(st.zh) : '个人网站风格'}</h1>
       <p class="lead">${st ? `「${esc(st.zh)}」风格的 ${list.length} 种页面，拼起来就是一整套个人网站。每个都能直接玩，复制中文或英文提示词给 AI 就能做出同款。`
-        : `博客、作品集、在线简历、链接主页……${siteCats.length} 种个人网站页面 × ${siteStyles.length} 种风格，一共 ${SITE_N} 版整页参考。每版都能直接玩，附中英文提示词。先按页面挑，或者在下面按风格看。`}</p></header>
+        : `${siteCats.length} 种页面，${siteStyles.length} 种风格，共 ${SITE_N} 个可交互的网站案例。`}</p></header>
     ${filterBar('', SECTIONS.site)}
     <nav class="style-bar" aria-label="按风格看"><span>按风格看</span>${siteStyles.map((x) => `<a href="#sites-${x.id}"${x.id === styleId ? ' aria-current="page"' : ''}>${esc(x.zh)}</a>`).join('')}</nav>
     ${st ? `<div class="grid">${list.map(card).join('')}</div>` : groupedList(siteCats)}${foot()}`;
@@ -519,7 +525,7 @@ function renderResumes() {
   const sec = SECTIONS.resume;
   $('#main').innerHTML = `<header class="page-head"><div class="crumb"><a href="#resumes">简历模板</a></div>
       <h1 class="h1">程序员简历模板</h1>
-      <p class="lead">${sec.n} 套为程序员准备的 A4 简历：技术栈分类写、经历用数字说成果、单列项目和开源贡献。每套都有中英文两版，能直接打印 / 存成 PDF，附中英文提示词。想换成自己的内容，用 Markdown 在线填写，边写边看。</p>
+      <p class="lead">${sec.n} 套中英文 A4 简历，可在线编辑并导出 PDF。</p>
       <div class="row" style="margin-top:20px"><a class="btn primary lg" href="resume.html">在线填写我的简历 →</a></div></header>
     ${filterBar('', sec)}
     ${groupedList(sec.cats)}${foot()}`;
@@ -608,6 +614,7 @@ function route() {
     }, () => toast('网络不太好，词条没加载出来，刷新试试'));
     return;
   }
+  promptObserver.disconnect();
   document.body.classList.toggle('dictionary-feed', h === 'all' || (h.startsWith('cat-') && catById[h.slice(4)] && !catById[h.slice(4)].section));
   $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
   if (byId[h]) { renderDetail(byId[h]); curCat = byId[h].cat; tab = secOf(curCat)?.hash || 'all'; }

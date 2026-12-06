@@ -115,7 +115,7 @@ function generate(stage) {
   mkdirSync(join(stage, 'demos'));
   mkdirSync(join(stage, 'data'));
   mkdirSync(join(stage, 'episodes'));
-  for (const asset of ['logo.svg', 'catalog.css', 'rail.css', 'rail.js']) copyFileSync(join(REPO, '组件库/assets', asset), join(stage, 'data', asset));
+  for (const asset of ['logo.svg', 'catalog.css', 'rail.css', 'rail.js', 'showcase.js', 'showcase.css']) copyFileSync(join(REPO, '组件库/assets', asset), join(stage, 'data', asset));
   for (const ep of episodes) {
     if (!/^EP\d+$/.test(ep.id) || ids.has(ep.id)) throw new Error('无效或重复的期号 ' + ep.id);
     ids.add(ep.id);
