@@ -62,8 +62,13 @@ async function run() {
     await page.locator('[data-lang=en]').click(); await page.locator('#out:not([disabled])').waitFor();
     await page.reload(); await page.locator('#mix-bar').click();
     assert.equal(await page.locator('.comp-picks li').count(),1);
-    await visit('ui/resume.html');
+    await visit('ui/#cat-resume-research');
+    await page.locator('.use-template').first().click();
+    await page.waitForFunction(() => document.querySelector('#styles')?.value === 'research-abstract');
+    assert((await page.locator('#src').inputValue()).includes('研究方向'));
     await page.locator('#src').fill('# Release QA');
+    await page.locator('#styles').selectOption('decision-log');
+    assert.equal(await page.locator('#src').inputValue(), '# Release QA');
     await page.reload();
     assert.equal(await page.locator('#src').inputValue(),'# Release QA');
     const download = page.waitForEvent('download');

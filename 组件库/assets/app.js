@@ -267,6 +267,10 @@ function frameOf(t) {
 const swap = (t, fade) => withCode(byId[t.dataset.id]).then((c) => {
   if (!playing.has(t)) return;
   const f = frameOf(t);
+  if (t.closest('.paper-mount')) {
+    f.srcdoc = BASE + c.code + '<style>.cv-desk .cv-bar{display:none}.cv-desk{padding:0;min-height:0;background:transparent}</style>';
+    return;
+  }
   if (!fade) { f.srcdoc = doc(c); return; }
   f.classList.add('swap');
   setTimeout(() => { if (playing.has(t) && t.frame === f) f.srcdoc = doc(c); }, 180);
@@ -303,12 +307,13 @@ addEventListener('message', (e) => {
 const fit = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
 function card(c) {
   const showcase = document.querySelector('.shell').classList.contains('browse');
-  return `<article class="card catalog-item${showcase ? ' work' : ''}"><div class="mount${showcase && secOf(c.cat)?.key === 'resume' ? ' paper-mount' : ''}">
+  const paper = showcase && secOf(c.cat)?.key === 'resume';
+  return `<article class="card catalog-item${showcase ? ' work' : ''}"><div class="mount${paper ? ' paper-mount' : ''}">
     <div class="thumb" data-id="${c.id}"${vwOf(c) ? ` style="--vw:${vwOf(c)}"` : ''}><div class="poster" aria-hidden="true"></div>
-<span class="live">点一下，换你来玩</span></div></div>
+<span class="live">点一下，换你来玩</span></div>${paper ? `<a class="paper-link" href="#${c.id}" aria-label="放大查看${esc(c.zh)}"></a>` : ''}</div>
     <div class="card-body"><span class="scope">${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
       ${showcase ? `<work-prompt data-item="${c.id}" data-summary="${esc(featuredById.get(c.id)?.summary || c.lead)}"></work-prompt>` : ''}
-      <div class="card-actions"><button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
+      <div class="card-actions">${showcase && c.editor ? `<a class="glass-btn use-template" href="${esc(c.editor)}">用这套填写</a>` : ''}<button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
   </article>`;
 }
 // 换页时上一页的卡片都被删掉了，把它们从播放名单里清出去
@@ -329,7 +334,7 @@ function hydrate(root) {
   $$('.thumb', root).forEach((t) => {
     const cardEl = t.closest('.card');
     fit.observe(t); posters.observe(t); watch.observe(t);
-    if (canHover) {
+    if (canHover && !t.closest('.paper-mount')) {
       cardEl.addEventListener('mouseenter', () => { hovered = t; if (!playing.has(t)) { playing.add(t); pick(); } load(t, true); });
       cardEl.addEventListener('mouseleave', () => { if (hovered === t) hovered = null; let stopped = false; try { stopped = t.frame.contentWindow.__jyStop; } catch {} if (stopped && playing.has(t)) load(t); repick(); });
     }
@@ -337,7 +342,7 @@ function hydrate(root) {
   $$('[data-add]', root).forEach(syncAddBtn);
 }
 document.addEventListener('click', (e) => {
-  const link = e.target.closest('.browse .card-title a');
+  const link = e.target.closest('.browse .card-title a, .browse .paper-link');
   if (link && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey)
     history.replaceState({ ...history.state, fromCard: link.hash.slice(1) }, '');
   const c = e.target.closest('[data-copy]');
@@ -478,7 +483,7 @@ function renderHome() {
   </section>` : ''}
 
   ${resumeCats.length ? `<section class="section">
-    <div class="section-head"><div><h2 class="h2">程序员简历模板 · ${SECTIONS.resume.n} 套</h2><p>极简、双栏、时间轴、暗色、终端……中英文两版，能直接打印成 PDF，也能在线填上自己的内容。</p></div><a class="more" href="#resumes">进入栏目 →</a></div>
+    <div class="section-head"><div><h2 class="h2">简历模板 · ${SECTIONS.resume.n} 套</h2><p>极简、双栏、时间轴、暗色、终端……中英文两版，能直接打印成 PDF，也能在线填上自己的内容。</p></div><a class="more" href="#resumes">进入栏目 →</a></div>
     <div class="grid compact">${RESUME_PICKS.filter((id) => byId[id]).map((id) => card(byId[id])).join('')}</div>
   </section>` : ''}
 
@@ -517,6 +522,11 @@ function fillLazy() {
   const grids = $$('[data-lazy]');
   grids.forEach((g) => {
     const wide = matchMedia('(min-width: 1001px)').matches;
+    if (catById[g.dataset.lazy].section === 'resume') {
+      const rows = Math.ceil(catById[g.dataset.lazy].count / (wide ? 2 : 1));
+      g.style.minHeight = rows * (wide ? 600 : 500) + 'px';
+      return;
+    }
     const previewWidth = g.clientWidth * (wide ? 0.64 : 1);
     g.style.minHeight = catById[g.dataset.lazy].count * (previewWidth / 1.6 + (wide ? 24 : 160)) + 'px';
   });
@@ -549,17 +559,17 @@ function renderSites(styleId) {
   document.title = `${st ? st.zh + ' · ' : ''}个人网站风格 · 江月 UI`;
 }
 const crumbRoot = (sec) => (sec ? `<a href="#${sec.hash}">${sec.name}</a>` : '<a href="#all">词典</a>');
-// 「简历模板」栏目：两组模板，顶部一个大按钮去在线填写页（resume.html）
+// 简历目录和编辑器共用模板编号，筛选沿用分类路由。
 function renderResumes() {
   const sec = SECTIONS.resume;
   $('#main').innerHTML = `<header class="page-head"><div class="crumb"><a href="#resumes">简历模板</a></div>
-      <h1 class="h1">程序员简历模板</h1>
-      <p class="lead">${sec.n} 套中英文 A4 简历，可在线编辑并导出 PDF。</p>
-      <div class="row" style="margin-top:20px"><a class="btn primary lg" href="resume.html">在线填写我的简历 →</a></div></header>
+      <h1 class="h1">简历模板</h1>
+      <p class="lead">${sec.n} 套中英文 A4 版式，按投递场景挑选，可在线填写并导出 PDF。</p>
+      <a class="resume-draft" href="resume.html">打开简历编辑器 ↗</a></header>
     ${filterBar('', sec)}
     ${groupedList(sec.cats)}${foot()}`;
   fillLazy();
-  document.title = '程序员简历模板 · 江月 UI';
+  document.title = '简历模板 · 江月 UI';
 }
 function renderCategory(cat) {
   const list = inCat(cat.id);
@@ -651,6 +661,7 @@ function route() {
     return;
   }
   promptObserver.disconnect();
+  document.body.classList.toggle('resume-gallery', h === 'resumes' || (h.startsWith('cat-') && catById[h.slice(4)]?.section === 'resume'));
   document.body.classList.toggle('dictionary-feed', h === 'all' || (h.startsWith('cat-') && catById[h.slice(4)] && !catById[h.slice(4)].section));
   $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
   if (byId[h]) { renderDetail(byId[h]); curCat = byId[h].cat; tab = secOf(curCat)?.hash || 'all'; }

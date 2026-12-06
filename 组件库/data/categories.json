@@ -642,6 +642,38 @@
     "items": []
   },
   {
+    "id": "resume-campus",
+    "name": "简历模板 · 校招与实习",
+    "intro": "教育背景、课程设计和实习分开呈现，便于比较第一份工作的不同投递方式。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
+    "id": "resume-research",
+    "name": "简历模板 · 研究与实验",
+    "intro": "让研究问题、方法、实验证据和复现材料有清晰的阅读顺序。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
+    "id": "resume-delivery",
+    "name": "简历模板 · 项目与交付",
+    "intro": "围绕负责范围、交付成果和协作记录组织项目。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
+    "id": "resume-leadership",
+    "name": "简历模板 · 技术管理",
+    "intro": "把团队范围、决策依据和可衡量的结果放在同一页。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
     "id": "resume-one",
     "name": "简历模板 · 单栏",
     "intro": "从上到下一条线读完：极简、时间轴、终端、经典衬线、README 文档风和江上明月。最稳妥，也最好被招聘系统识别。",

@@ -68,3 +68,19 @@ work-prompt summary { width:fit-content; cursor:pointer; font-size:12px; color:v
 
 .mix-mount { position:relative }
 .mix-mount > button { position:absolute; z-index:4; inset:auto auto 12px; border:1px solid var(--line); color:var(--ink); background:var(--surface); border-radius:12px; padding:6px 12px }
+
+.resume-gallery .page-head { position:relative }
+.resume-draft { display:inline-block; margin-top:8px; color:var(--ink-2); font-size:14px }
+.resume-gallery .work .use-template { display:inline-flex; align-items:center; text-decoration:none; background:var(--ink); color:var(--bg) }
+@media(min-width:1001px) {
+  .resume-gallery .browse .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .resume-gallery .browse .work { display:flex; align-items:stretch; gap:12px }
+  .resume-gallery .paper-mount .thumb { max-width:285px }
+  .resume-gallery .resume-draft { position:absolute; right:0; top:0 }
+}
+
+.paper-mount .paper-link { position:absolute; inset:0; z-index:3; border-radius:inherit; cursor:zoom-in }
+.paper-mount .live { display:none }
+
+.paper-mount iframe { transition:none }
+.paper-mount .thumb:has(iframe[data-live]) .poster { visibility:hidden }

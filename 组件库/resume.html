@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>在线填写简历 · 江月 UI</title>
-<meta name="description" content="给程序员的简历模板：10 种风格，左边用 Markdown 写、右边实时预览，中英文两版一键切换，直接打印或存成 PDF。内容只存在你自己的浏览器里。">
+<meta name="description" content="按投递场景挑选中英文 A4 简历模板，左边用 Markdown 写、右边实时预览，中英文两版一键切换，直接打印或存成 PDF。内容只存在你自己的浏览器里。">
 <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#191a17" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
@@ -19,7 +19,7 @@
 
 <header class="rz-title"><h1>简历编辑器</h1><a href="index.html#resumes">浏览模板 ↗</a></header>
 <div class="rz-bar">
-  <div class="rz-styles" id="styles" role="radiogroup" aria-label="模板风格"></div>
+  <label class="rz-picker">模板<select id="styles"></select></label>
   <div class="rz-tools">
     <div class="seg" role="group" aria-label="简历语言" id="langs"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">English</button></div>
     <span class="rz-pages" id="pages" aria-live="polite"></span>
