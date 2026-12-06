@@ -11,7 +11,7 @@ a { color:inherit; text-underline-offset:4px }
 .skip:focus { top:8px }
 .wrap { width:min(1440px,100%); margin:auto; padding:0 clamp(16px,4vw,64px) }
 .mast { display:flex; align-items:center; gap:12px; padding:22px 0; border-bottom:1px solid var(--rule); color:var(--muted); font-size:13px }
-.brand { display:inline-flex; gap:8px; align-items:center; color:var(--ink); font-weight:650 }
+.brand { display:inline-flex; gap:8px; align-items:center; color:var(--ink); font-size:14px; font-weight:650 }
 .intro { padding:32px 0 24px }
 h1 { font-size:clamp(32px,3.4vw,48px); line-height:1.15; letter-spacing:-.055em; font-weight:700 }
 .intro p { color:var(--muted); margin-top:12px; font-size:15px; text-wrap:pretty }

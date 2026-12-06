@@ -1,5 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="江月 UI">
-  <rect width="32" height="32" rx="8" fill="#282925"/>
-  <path d="M6 16a10 10 0 0 1 20 0z" fill="#faf9f5"/>
-  <path d="M8 20h16m-13 4h10" fill="none" stroke="#faf9f5" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="江月AI设计">
+  <rect width="24" height="24" rx="7" fill="#282925"/>
+  <path fill="#fcfaf3" d="M9.67 6h4L8.33 18h-4zM15.67 6h4l-5.34 12h-4z"/>
 </svg>
