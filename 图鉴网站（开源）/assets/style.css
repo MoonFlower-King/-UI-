@@ -10,13 +10,7 @@ a { color:inherit; text-underline-offset:4px }
 .skip { position:fixed; top:-5rem; z-index:20; background:var(--surface); padding:8px 16px }
 .skip:focus { top:8px }
 /* 桌面分栏，滚动时只固定导航与筛选。 */
-.rail { position:fixed; inset:0 auto 0 0; width:220px; padding:28px 18px; display:flex; flex-direction:column; gap:32px; border-right:1px solid var(--line); background:var(--surface) }
-.brand { display:inline-flex; align-items:center; gap:9px; padding-inline:10px; font-size:15px; font-weight:700; text-decoration:none }
-.rail nav { display:grid; gap:4px }
-.rail nav a,.source { padding:9px 12px; border-radius:10px; font-size:14px; color:var(--muted); text-decoration:none }
-.rail a[aria-current],.rail nav a:hover { background:var(--chip); color:var(--ink) }
-.source { margin-top:auto }
-.wrap { max-width:1480px; margin:auto; padding:0 40px 0 260px }
+.wrap { max-width:1280px; margin:auto; padding:0 var(--gutter) }
 .intro { display:flex; align-items:baseline; gap:14px; padding:28px 0 20px }
 .intro h1 { font-size:30px; line-height:1.2; letter-spacing:-.03em }
 .intro p,.result-count { font-size:13px; color:var(--muted) }
@@ -57,14 +51,6 @@ kbd,.en,.group-head small { font-size:12px; color:var(--muted) }
 mark { color:#232420; background:#ffe2ad }
 .wrap>footer { display:flex; justify-content:space-between; border-top:1px solid var(--line); padding:20px 0 40px; color:var(--muted); font-size:12px }
 #m-example { color:var(--muted); font-size:13px }
-@media(max-width:900px) {
-  .rail { position:static; width:100%; padding:12px 16px; flex-direction:row; align-items:center; gap:14px; border:0; border-bottom:1px solid var(--line) }
-  .brand { padding:0; white-space:nowrap }
-  .rail nav { display:flex; overflow:auto; scrollbar-width:none }
-  .rail nav a { white-space:nowrap; padding:5px 8px; font-size:12px }
-  .source { display:none }
-  .wrap { padding:0 16px }
-}
 @media(max-width:640px) {
   .intro { padding:20px 0 14px; gap:10px }
   .intro h1 { font-size:25px }

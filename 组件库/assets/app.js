@@ -368,7 +368,6 @@ $('#q').addEventListener('keydown', (e) => {
 $('#results').addEventListener('click', (e) => { const r = e.target.closest('.result'); if (r) choose(+r.dataset.i); });
 $('#results').addEventListener('mousemove', (e) => { const r = e.target.closest('.result'); if (r && +r.dataset.i !== sel) { sel = +r.dataset.i; markSel(); } });
 $('#search-btn').onclick = openSearch;
-$('#search-btn-m').onclick = openSearch;
 
 /* ---------------- 侧边目录（桌面） ---------------- */
 function renderSide(here, curCat) {
@@ -378,9 +377,7 @@ function renderSide(here, curCat) {
     ? `<div class="side-label">${sec.name} · ${sec.n} 版</div><a href="#${sec.hash}"${cur(sec.hash)}>${sec.all}<span class="n">${sec.n}</span></a>`
     : `<div class="side-label">词典 · ${DICT_N} 个词</div><a href="#all"${cur('all')}>全部主题<span class="n">${DICT_N}</span></a>`) +
     cats.map((c) => `<a href="#cat-${c.id}"${cur('cat-' + c.id)}>${esc(shortName(c))}<span class="n">${c.count}</span></a>` +
-      (c.id === curCat ? `<div class="sub">${inCat(c.id).map((x) => `<a href="#${x.id}"${cur(x.id)}>${esc(x.zh)}</a>`).join('')}</div>` : '')).join('') +
-    `<div class="side-foot">${sec ? '<a href="#all">← 回到词典</a>' : `<a href="#sites">个人网站风格 ${SITE_N} 版 →</a><a href="#resumes">程序员简历模板 ${SECTIONS.resume.n} 套 →</a>`}<a href="../">UI 提示词图鉴 →</a><a href="https://github.com/MoonFlower-King/-UI-">GitHub 开源 · MIT</a></div>`;
-  $('#side [aria-current]')?.scrollIntoView({ block: 'nearest' });
+      (c.id === curCat ? `<div class="sub">${inCat(c.id).map((x) => `<a href="#${x.id}"${cur(x.id)}>${esc(x.zh)}</a>`).join('')}</div>` : '')).join('');
 }
 
 /* ---------------- 页面：首页（感觉翻译器） ---------------- */

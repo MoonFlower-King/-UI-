@@ -170,7 +170,7 @@ a.term-pill:hover { text-decoration: underline; text-underline-offset: 3px; }
 .style-bar a { padding: 3px 9px; border-radius: 6px; color: var(--ink-2); }
 .style-bar a:hover { background: var(--surface-2); color: var(--ink); }
 .style-bar a[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
-@media (max-width: 720px) { .style-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -8px -16px 20px; padding: 0 16px; } .style-bar > * { flex-shrink: 0; } }
+@media (max-width: 720px) { .style-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -8px 0 20px; } .style-bar > * { flex-shrink: 0; } }
 .filter a { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 13px; }
 .filter a small { color: var(--ink-3); font: 11px var(--mono); }
 .filter a:hover { color: var(--ink); border-color: var(--line-2); }
@@ -273,7 +273,7 @@ a.term-pill:hover { text-decoration: underline; text-underline-offset: 3px; }
 .empty { padding: 40px 16px; border-radius: 16px; border: 1px dashed var(--line-2); text-align: center; color: var(--ink-3); }
 .site-foot { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 80px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); }
 .site-foot a:hover { color: var(--accent-ink); }
-.tabbar, .mbar, .m-br { display: none; }
+.mbar, .m-br { display: none; }
 /* 回到顶部：长列表滚过两屏才出现（common.js 创建） */
 .to-top { position: fixed; right: 24px; bottom: 28px; z-index: 44; display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border-radius: 50%;
   border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--ink-2); box-shadow: var(--shadow);
@@ -330,7 +330,7 @@ a.term-pill:hover { text-decoration: underline; text-underline-offset: 3px; }
   .group { margin-top: 36px; }
   .group-head p { display: none; }
   .group-head { justify-content: space-between; }
-  .viewer { margin: 20px -16px 0; border-radius: 0; border-left: 0; border-right: 0; }
+  .viewer { margin: 20px 0 0; border-radius: 0; border-left: 0; border-right: 0; }
   .stage { padding: 12px; }
   #devices { display: none; }
   .frame iframe { height: 340px; }
@@ -342,21 +342,7 @@ a.term-pill:hover { text-decoration: underline; text-underline-offset: 3px; }
   .main:has(.mbar) { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
   .panel { grid-template-columns: minmax(0, 1fr); margin-top: 20px; }
   .ask { box-shadow: none; }
-  .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(6, 1fr);
-    padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); background: var(--surface);
- border-top: 1px solid var(--line); }
-  .tabbar a, .tabbar button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 0; border: 0; background: none; color: var(--ink-3); font-size: 11px; font-weight: 500; }
-  .tabbar svg { width: 22px; height: 22px; }
-  .tabbar [aria-current="page"] { color: var(--accent-ink); }
-  .tabbar .count { position: absolute; top: 0; left: calc(50% + 6px); }
-  /* 没有底部导航的页面（调配台、简历填写），顶栏导航改成一行可横滑的链接，免得手机上回不去别的栏目 */
-  body:not(:has(.tabbar)) .top-nav { display: flex !important; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-  body:not(:has(.tabbar)) .top-nav::-webkit-scrollbar { display: none; }
-  body:not(:has(.tabbar)) .top-nav a { flex-shrink: 0; padding: 6px 8px; font-size: 13px; white-space: nowrap; }
-  body:not(:has(.tabbar)) .brand-name { display: none; }
-  .to-top { bottom: calc(150px + env(safe-area-inset-bottom)); right: 14px; }
-  body:not(:has(.tabbar)) .to-top { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .to-top { bottom: calc(80px + env(safe-area-inset-bottom)); right: 14px; }
   .toast { bottom: calc(140px + env(safe-area-inset-bottom)); }
   .palette { width: 100%; height: 100%; margin: 0; border-radius: 0; border: 0; display: flex; flex-direction: column; }
   .results { max-height: none; flex: 1; }
@@ -429,22 +415,6 @@ body:not(.dictionary-feed) .atlas-link { display:none }
 .dictionary-feed .glass-btn { background:none; color:var(--ink-3); min-height:26px; font-size:12px; border-color:transparent }
 .dictionary-feed .glass-btn[data-copy] { background:transparent; color:var(--ink); border-color:var(--line) }
 .dictionary-feed .glass-btn[aria-pressed=true] { color:var(--accent-ink); background:var(--accent-soft) }
-@media(min-width:901px) {
-  .dictionary-feed .top { position:fixed; inset:0 auto 0 0; flex-direction:column; align-items:stretch; justify-content:flex-start; width:220px; height:100dvh; padding:28px 18px; gap:22px; border:0; border-right:1px solid var(--line); background:var(--surface) }
-  .dictionary-feed .brand { margin:0 10px 4px }
-  .dictionary-feed .top-nav { flex-direction:column; align-items:stretch }
-  .dictionary-feed .top-nav a { padding:8px 12px; border-radius:10px }
-  .dictionary-feed .top-nav a[aria-current] { background:var(--surface-2); color:var(--ink) }
-  .dictionary-feed .search-btn { flex:none; margin:0; width:100% }
-  .dictionary-feed .top-end { margin-top:auto }
-  .dictionary-feed .shell.browse { max-width:1480px; padding-left:220px }
-  .dictionary-feed .browse .main { padding:28px 40px 80px }
-}
-@media(max-width:900px) {
-  .dictionary-feed .browse .filter { top:var(--top-h) }
-  .dictionary-feed .top-nav { min-width:0; overflow-x:auto; scrollbar-width:none }
-  .dictionary-feed .top-nav a { flex:none }
-}
 @media(max-width:640px) {
   .dictionary-feed .h1 { font-size:25px }
   .dictionary-feed .catalog-item { grid-template-columns:52px minmax(0,1fr); gap:10px; padding:12px }

@@ -53,9 +53,3 @@ syncTheme();
     requestAnimationFrame(() => { b.classList.toggle('show', scrollY > innerHeight * 2); ticking = false; });
   }, { passive: true });
 }
-
-// 手机上顶栏导航可横滑：把当前栏目滑进视野
-{
-  const n = $('.top-nav'), c = n && $('[aria-current]', n);
-  if (c && n.scrollWidth > n.clientWidth) n.scrollLeft += c.getBoundingClientRect().right - n.getBoundingClientRect().right + 24;
-}

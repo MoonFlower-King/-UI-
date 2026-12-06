@@ -11,40 +11,16 @@
 <script>try { const t = JSON.parse(localStorage.getItem('jy-theme')); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="stylesheet" href="assets/catalog.css">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/rail.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#all" aria-label="江月AI设计首页"><img class="mark" src="assets/logo.svg" alt="" width="24" height="24"><span class="brand-name">江月AI设计</span></a>
-  <nav class="top-nav" aria-label="主导航">
-    <a class="atlas-link" href="../">动效图鉴</a>
-    <a href="#home" data-tab="home">感觉翻译</a>
-    <a href="#all" data-tab="all">词典</a>
-    <a href="#sites" data-tab="sites">个人网站</a>
-    <a href="#resumes" data-tab="resumes">简历模板</a>
-    <a href="prompts.html">提示词调配台</a>
-  </nav>
-  <button class="search-btn" id="search-btn" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg><span>搜索术语或感觉</span><kbd>/</kbd></button>
-  <div class="top-end">
-    <button class="icon-btn mobile-only" id="search-btn-m" type="button" aria-label="搜索"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg></button>
-    <button class="basket-btn" id="basket-btn" type="button" aria-label="打开提示词篮子"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h14l-1.6 9.2a1 1 0 0 1-1 .8H5.6a1 1 0 0 1-1-.8z"/><path d="M7 7l3-4 3 4"/></svg><span class="desktop-only">篮子</span><b class="count" data-basket-count>0</b></button>
-    <button class="icon-btn" id="theme-btn" type="button" aria-label="切换明暗"></button>
-    <a class="icon-btn desktop-only" href="https://github.com/MoonFlower-King/-UI-" aria-label="GitHub 仓库"><svg viewBox="0 0 16 16" aria-hidden="true" class="fill"><path d="M8 0C3.6 0 0 3.6 0 8c0 3.5 2.3 6.5 5.5 7.6.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.3 1.9.9 2.3.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 0 1 4 0c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.1.5.6.8 1.3.8 2.1 0 3.1-1.9 3.7-3.6 3.9.3.3.6.8.6 1.5v2.2c0 .2.1.5.6.4A8 8 0 0 0 16 8c0-4.4-3.6-8-8-8z"/></svg></a>
-  </div>
-</header>
+<aside id="site-rail" data-page="library" aria-label="网站导航"><script src="assets/rail.js"></script></aside>
 
 <div class="shell">
-  <aside class="side" id="side" aria-label="主题目录"></aside>
   <main class="main" id="main"></main>
 </div>
 
-<nav class="tabbar" aria-label="底部导航">
-  <a href="#home" data-tab="home"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M4 10h8M4 15h5"/><path d="m13 13 2 2 3-4"/></svg>翻译</a>
-  <a href="#all" data-tab="all"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/></svg>词典</a>
-  <a href="#sites" data-tab="sites"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M6 6h.01"/></svg>个人站</a>
-  <a href="#resumes" data-tab="resumes"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5h7l3.5 3.5v11.5H5z"/><path d="M12 2.5V6h3.5M8 10h5M8 13.5h5"/></svg>简历</a>
-  <a href="prompts.html"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h8M15 6h1M4 14h1M8 14h8"/><circle cx="13.5" cy="6" r="1.8"/><circle cx="6.5" cy="14" r="1.8"/></svg>调配台</a>
-  <button type="button" data-open-basket><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7h14l-1.6 9.2a1 1 0 0 1-1 .8H5.6a1 1 0 0 1-1-.8z"/><path d="M7 7l3-4 3 4"/></svg>篮子<b class="count" data-basket-count>0</b></button>
-</nav>
+
 
 <div class="overlay" id="palette" hidden>
   <div class="palette" role="dialog" aria-modal="true" aria-label="搜索">

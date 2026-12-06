@@ -5,16 +5,10 @@
 <meta name="description" content="按主题浏览网页交互动效，查看实时动画、中英文术语和可复制的 AI 提示词。">
 <link rel="icon" href="data/logo.svg" type="image/svg+xml">
 <script>try { const theme = JSON.parse(localStorage.getItem('jy-theme')); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
-<link rel="stylesheet" href="data/catalog.css"><link rel="stylesheet" href="assets/style.css"></head>
+<link rel="stylesheet" href="data/catalog.css"><link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="data/rail.css">
+</head>
 <body><a class="skip" href="#library">跳到词条</a>
-<aside class="rail">
-  <a class="brand" href="./"><img src="data/logo.svg" width="26" height="26" alt="">江月AI设计</a>
-  <nav aria-label="站点导航">
-    <a href="./" aria-current="page">动效图鉴</a><a href="ui/">组件词典</a><a href="ui/prompts.html">提示词调配台</a>
-    <a href="ui/#sites">个人网站</a><a href="ui/#resumes">简历模板</a>
-  </nav>
-  <a class="source" href="https://github.com/MoonFlower-King/-UI-">GitHub ↗</a>
-</aside>
+<aside id="site-rail" data-page="atlas" aria-label="网站导航"><script src="data/rail.js"></script></aside>
 <div class="wrap">
 <header class="intro"><h1>动效图鉴</h1><p id="summary"></p></header>
 <nav class="dock" aria-label="搜索和主题筛选">
