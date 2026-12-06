@@ -67,6 +67,7 @@ function compile() {
 function renderComposer() {
   const box = $('#composer'), n = picked.length;
   const bar = $('#mix-bar');
+  box.dataset.empty = String(!n);
   bar.hidden = false;
   bar.innerHTML = n ? `<b>${n}</b> 个词已选 · 查看拼好的提示词<span aria-hidden="true">↑</span>` : '拼提示词 · 先试一个示例组合<span aria-hidden="true">↑</span>';
   if (!n) {
@@ -101,14 +102,32 @@ composer.addEventListener('click', (e) => {
   else if ('copyAll' in t.dataset) {
     const out = $('#out').value, neg = $('#neg')?.value;
     copy(neg ? `${out}\n\n${lang === 'en' ? 'Negative prompt' : '反面提示词'}${lang === 'en' ? ': ' : '：'}${neg}` : out, '整段提示词已复制');
-  } else if ('closeComp' in t.dataset) composer.classList.remove('open');
+  } else if ('closeComp' in t.dataset) closeComposer();
 });
 composer.addEventListener('input', (e) => {
   const k = e.target.dataset.subject; if (!k) return;
   subjects[k] = e.target.value; save();
   if (picked.every(hasText)) $('#out').value = compile().text;
 });
-$('#mix-bar').onclick = () => composer.classList.add('open');
+const mixBar = $('#mix-bar');
+const mobileComposer = matchMedia('(max-width:900px)');
+function syncComposerAccess() {
+  const open = composer.classList.contains('open');
+  composer.inert = mobileComposer.matches && !open;
+  mixBar.setAttribute('aria-expanded', String(open));
+  mixBar.setAttribute('aria-controls', composer.id);
+}
+function closeComposer() {
+  composer.classList.remove('open');
+  syncComposerAccess();
+  if (mixBar.getClientRects().length) mixBar.focus();
+}
+mobileComposer.addEventListener('change', syncComposerAccess);
+mixBar.onclick = () => {
+  composer.classList.add('open'); syncComposerAccess();
+  composer.querySelector('button')?.focus();
+};
+syncComposerAccess();
 
 /* ---------------- 词卡预览 ---------------- */
 // 预览只有 HTML + CSS，直接画进卡片的 Shadow DOM，不开 iframe：
@@ -127,7 +146,24 @@ async function paint(host) {
   host.attachShadow({ mode: 'open' }).innerHTML = `<style>${SHADOW_CSS}</style>${stage ? stages[stage] : ''}\n${it.kit ? `<style>${kits[it.kit]}</style>` : ''}${it.layout ? `<style>${kits[`layout-${it.layout}`]}</style>` : ''}${code}`;
   host.closest('.thumb').classList.add('ready');
 }
-const painter = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { painter.unobserve(e.target); paint(e.target); } }), { rootMargin: '600px 0px' });
+function renderPreview(host) {
+  paint(host).catch(() => {
+    if (!host.isConnected || host.shadowRoot) return;
+    const retry = document.createElement('button');
+    retry.type = 'button'; retry.textContent = '重新加载预览';
+    retry.onclick = event => {
+      event.stopPropagation();
+      retry.remove();
+      renderPreview(host);
+    };
+    host.closest('.mix-mount').append(retry);
+  });
+}
+const painter = new IntersectionObserver(entries => {
+  for (const { target, isIntersecting } of entries) {
+    if (isIntersecting) { painter.unobserve(target); renderPreview(target); }
+  }
+}, { rootMargin: '600px 0px' });
 const runner = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('run', e.isIntersecting)), { rootMargin: '40px 0px' });
 const fit = new ResizeObserver((es) => es.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
 
@@ -161,20 +197,24 @@ function syncCards() {
 function renderMain() {
   $('#main').innerHTML = `<header class="page-head mix-hero">
       <h1 class="h1">提示词调配台</h1>
-      <p class="lead">选中喜欢的效果，组合中英文提示词。</p>
+
     </header>
-    <nav class="filter mix-filter" aria-label="跳到分类">${kinds.map((k) => `<a href="#k-${k.id}">${esc(k.name)}<small>${items.filter((it) => groupById[it.group].kind === k.id).length}</small></a>`).join('')}
-      <input class="mix-search" type="search" placeholder="搜名字、别名或感觉，比如 复古" aria-label="搜索词条">
-      <div class="mix-tags" role="group" aria-label="按标签筛选">${tagBar()}</div></nav>
+    <div class="mix-find"><input class="mix-search" type="search" placeholder="搜索效果或风格" aria-label="搜索词条"><details class="mix-options"><summary>筛选</summary><nav class="filter mix-filter" aria-label="跳到分类">${kinds.map((k) => `<a href="#k-${k.id}">${esc(k.name)}<small>${items.filter((it) => groupById[it.group].kind === k.id).length}</small></a>`).join('')}
+
+      <div class="mix-tags" role="group" aria-label="按标签筛选">${tagBar()}</div></nav></details></div>
     <p class="mix-none" hidden>没找到，换个词试试，比如中文名、英文名或「温暖」「科技」这类感觉。</p>
     ${kinds.map((k) => { const gs = groups.filter((g) => g.kind === k.id); return `<section class="kind" id="k-${k.id}"><header class="kind-head"><h2 class="h2">${esc(k.name)}<small>${esc(k.en)}</small></h2>
-      ${gs.length > 2 ? `<nav class="group-jump" aria-label="跳到分组">${gs.map((g) => `<a href="#g-${g.id}">${esc(g.name)}<small>${g.count}</small></a>`).join('')}</nav>` : ''}</header>
+      ${gs.length > 2 ? `<details class="jump-picker"><summary>选择分组</summary><nav class="group-jump" aria-label="跳到分组">${gs.map((g) => `<a href="#g-${g.id}">${esc(g.name)}<small>${g.count}</small></a>`).join('')}</nav></details>` : ''}</header>
       ${gs.map((g) => `<div class="group" id="g-${g.id}"><div class="group-head"><h2>${esc(g.name)}</h2><span class="rule">${g.pick === 'one' ? '单选' : '可多选'}</span></div>
         <div class="grid">${items.filter((it) => it.group === g.id).map(card).join('')}</div></div>`).join('')}</section>`; }).join('')}
     <footer class="site-foot"><span>江月 UI 设计 · MIT 开源</span><a href="index.html">江月 UI 词典</a><a href="../">UI 提示词图鉴</a><span>预览全部是原创代码；提示词为本站原创整理，可自由使用</span></footer>`;
   $$('.poster').forEach((p) => { painter.observe(p); runner.observe(p); });
   $$('.thumb').forEach((t) => fit.observe(t));
   syncCards();
+  $('#main').addEventListener('click', e => {
+    const link = e.target.closest('.jump-picker a, .mix-options a');
+    if (link) link.closest('details').open = false;
+  });
   $('.mix-search').addEventListener('input', (e) => search(e.target.value));
 }
 
@@ -238,7 +278,7 @@ document.addEventListener('click', (e) => {
     else loadText(it.group).then(copyPrompt, () => toast('提示词加载失败，请再试一次'));
   }
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape') composer.classList.remove('open'); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && composer.classList.contains('open')) closeComposer(); });
 
 renderMain();
 renderComposer();

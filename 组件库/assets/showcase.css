@@ -39,3 +39,32 @@ work-prompt summary { width:fit-content; cursor:pointer; font-size:12px; color:v
   .mix-hero { margin-bottom:10px }
   .mix .kind-head .h2 { font-size:19px }
 }
+
+.mix-find { display:flex; align-items:flex-start; gap:12px; margin-block:12px 16px }
+.mix-find .mix-search { flex:1; margin:0; min-width:0 }
+.mix-options summary,.jump-picker summary { cursor:pointer; font-size:14px; padding:4px }
+.mix-options[open] { flex:2; min-width:0 }
+.mix-options .mix-filter { position:static; margin:0; padding:8px 0 }
+.mix .kind-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.mix .jump-picker[open] { width:100% }
+.mix .kind-head,.mix .group-head { margin-bottom:8px }
+@media(min-width:901px) {
+  .mix:has(.composer[data-empty=true]:not(.open)) { grid-template-columns:minmax(0,1fr) }
+  .composer[data-empty=true]:not(.open) { display:none }
+  body:has(.composer[data-empty=true]:not(.open)) .mix-bar { display:block; position:fixed; bottom:18px; right:24px; border:1px solid var(--line); background:var(--surface); color:var(--ink); padding:8px 14px; border-radius:20px; z-index:6 }
+  .composer[data-empty=true].open .comp-close { display:inline-grid }
+  .mix:has(.composer[data-empty=true]:not(.open)) .grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:720px) {
+  .mix { padding-top:16px }
+  .mix .kind,.mix .group { margin-top:10px }
+  .mix-find { margin-block:8px }
+  .mix .kind-head { padding-bottom:2px }
+}
+
+.browse .work .paper-mount { aspect-ratio:auto; padding:12px; max-height:none }
+.paper-mount .thumb { aspect-ratio:210/297; max-width:clamp(205px,30vw,370px) }
+.paper-mount .thumb :is(iframe,.poster) { height:calc(var(--vw) * 297px / 210) }
+
+.mix-mount { position:relative }
+.mix-mount > button { position:absolute; z-index:4; inset:auto auto 12px; border:1px solid var(--line); color:var(--ink); background:var(--surface); border-radius:12px; padding:6px 12px }

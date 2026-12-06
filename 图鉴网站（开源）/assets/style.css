@@ -92,3 +92,21 @@ mark { color:#232420; background:#ffe2ad }
   .sheet-foot .hint { display:none }
 }
 @media(prefers-reduced-motion:reduce) { .sheet { animation:none } }
+
+dialog.modal { margin:0; border:0; width:100%; height:100%; max-width:none; max-height:none; color:inherit }
+
+#featured { padding-top:18px }
+#feature-lead .work { display:grid; grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); padding:0; gap:24px }
+#feature-more { margin:16px 0; border-block:1px solid var(--line); padding:12px 0 }
+#feature-more summary { cursor:pointer; font-size:14px }
+#feature-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr)); gap:16px; padding:16px 0 }
+#feature-links a { text-decoration:none; font-size:14px }
+#feature-links img { width:100%; height:auto; display:block; border-radius:8px; margin-bottom:6px }
+.actions a { align-self:center; font-size:12px }
+@media(max-width:1000px) { #feature-lead .work { grid-template-columns:minmax(0,1fr); gap:10px } }
+
+#feature-more h2 { font-size:16px }
+#feature-links { display:flex; overflow-x:auto; scroll-snap-type:x proximity }
+#feature-links a { flex:0 0 clamp(165px,22vw,256px); scroll-snap-align:start }
+
+#feature-links img { aspect-ratio:8/5; object-fit:cover; object-position:center }

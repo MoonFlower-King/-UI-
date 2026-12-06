@@ -12,7 +12,9 @@ if (STYLES.some((s) => s.id === fromHash)) state.tpl = fromHash;
 if (!STYLES.some((s) => s.id === state.tpl)) state.tpl = STYLES[0].id;
 const textOf = (lang) => state.text[lang] ?? SAMPLE[lang];
 const tplOf = () => STYLES.find((s) => s.id === state.tpl);
-const save = () => store.set(KEY, state);
+const save = () => {
+  if (!store.set(KEY, state)) toast('浏览器无法保存草稿，请用「存 .md」备份。');
+};
 
 /* ---------------- 风格条、语言 ---------------- */
 // 每个风格前的小色块取自它的强调色（从 CSS 里读出第一处 --accent），不用另外维护一份颜色表
@@ -46,7 +48,11 @@ frame.onload = () => { doc = frame.contentDocument; paint(true); };
 
 function fit() {
   if (!doc) return;
-  const k = Math.min(1, paper.clientWidth / PAPER_W), h = doc.documentElement.scrollHeight;
+  const k = Math.min(1, paper.clientWidth / PAPER_W);
+  const art = doc.querySelector('.cv');
+  if (!art) return;
+  const deskStyle = doc.defaultView.getComputedStyle(art.parentElement);
+  const h = art.offsetHeight + parseFloat(deskStyle.paddingTop) + parseFloat(deskStyle.paddingBottom);
   frame.style.height = h + 'px'; // 宽度在 resume.css 里固定成 PAPER_W，量页数时排版已经是真实宽度
   frame.style.transform = `scale(${k})`;
   paper.style.height = h * k + 'px';
@@ -76,7 +82,9 @@ let timer;
 $('#src').value = textOf(state.lang);
 $('#src').addEventListener('input', () => {
   clearTimeout(timer);
-  timer = setTimeout(() => { state.text[state.lang] = $('#src').value; save(); paint(); }, 120);
+  state.text[state.lang] = $('#src').value;
+  save();
+  timer = setTimeout(() => paint(), 120);
 });
 // Tab 键插入两个空格，而不是跳出输入框
 $('#src').addEventListener('keydown', (e) => {

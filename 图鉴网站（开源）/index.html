@@ -20,12 +20,13 @@
 <main>
 <section id="library" tabindex="-1" aria-label="按主题浏览动效">
 <p id="count" class="result-count" role="status"></p>
+<section id="featured" aria-label="精选作品"><div id="feature-lead"></div><section id="feature-more" aria-label="更多精选作品"><h2>更多精选</h2><div id="feature-links"></div></section></section>
 <div id="list"></div>
-<p id="empty" hidden>没有找到相关动效。试试其他术语，或切换到全部主题。</p>
+<p id="empty" hidden>没有找到相关动效。<a id="translate-query" href="ui/index.html#home">带这句话去感觉翻译</a></p>
 </section></main>
 <footer><span>江月AI设计 · 动效图鉴</span><a href="https://github.com/MoonFlower-King/-UI-">GitHub ↗</a></footer>
-</div><div class="modal" id="modal" hidden>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
+</div><dialog class="modal" id="modal" aria-labelledby="m-title" hidden>
+  <div class="sheet">
     <header class="sheet-head">
       <div><div class="en" id="m-en"></div><h2 id="m-title"></h2><p id="m-example"></p></div>
       <button class="x" id="m-close" aria-label="关闭">✕</button>
@@ -45,7 +46,7 @@
       <button class="btn primary" id="m-copy-code">复制代码</button>
     </footer>
   </div>
-</div>
+</dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="data/terms.js"></script><script src="assets/app.js"></script></body></html>
+<script src="data/terms.js"></script><script src="data/featured.js"></script><script src="assets/app.js"></script></body></html>

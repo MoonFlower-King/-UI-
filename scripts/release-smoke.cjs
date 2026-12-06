@@ -1,0 +1,85 @@
+// 在已构建的本地预览上运行：node scripts/release-smoke.cjs <URL> [chromium|firefox|webkit]
+const assert = require('node:assert/strict');
+const { readFile } = require('node:fs/promises');
+const { chromium, firefox, webkit } = require('playwright-core');
+const base = new URL(process.argv[2]);
+const engine = process.argv[3] || 'chromium';
+const examples = [
+  ['卡片跟着鼠标动','3d-tilt'],['鼠标移过去卡片会歪','3d-tilt'],['3D Tilt','3d-tilt'],
+  ['导航栏不动','sticky-header'],['往下滑标题一直在','sticky-header'],['背景跟着滚动','parallax'],
+  ['按钮按下去有水波','ripple-effect'],['按钮吸住鼠标','magnetic-button'],['图片悬停放大','image-zoom'],
+  ['灰条占位','skeleton-screen'],['松手弹一下','spring'],['从右边滑出菜单','drawer'],
+  ['手机底部面板','bottom-sheet'],['复制成功小提示','toast'],['便当格','bento-grid'],
+  ['图片高低错落','masonry'],['整屏吸附','scroll-snap'],['按住才确认','hold-to-confirm'],
+  ['开关滑动','toggle-switch'],['快捷键搜索命令','command-palette'],['半透明磨砂','glassmorphism'],
+  ['点赞撒花','particle-burst'],['卡片依次出现','stagger'],['Motion Path','motion-path'],
+  ['视差滚动','parallax'],['Stepper Progress','stepper-progress'],['渐进式模糊加载','progressive-blur'],
+  ['Bottom Sheet','bottom-sheet'],['ZX-不存在-999',null],['明天哪里下雨',null]
+];
+async function run() {
+  const browser = await ({ chromium, firefox, webkit })[engine].launch(
+    process.env.JY_TEST_BROWSER ? {executablePath:process.env.JY_TEST_BROWSER} : {}
+  );
+  try {
+    const page = await browser.newPage({viewport:{width:390,height:844}});
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.setDefaultTimeout(6500);
+    const visit = path => page.goto(new URL(path, base).href);
+    await visit('./');
+    for (const [query, target] of examples) {
+      await page.locator('#q').fill(query);
+      const ids = await page.locator('.card:visible .actions a').evaluateAll(links => links.slice(0,3).map(link => (link.hash.slice(1) || link.pathname.split('/').filter(Boolean).at(-1))));
+      assert(target ? ids.includes(target) : ids.length === 0, query + ' → ' + ids);
+    }
+    await page.locator('#translate-query').click();
+    assert.equal(await page.locator('#feel').inputValue(),examples.at(-1)[0]);
+    await visit('./');
+    await page.locator('.work:visible [data-view=code]').first().click();
+    for (let i=0;i<12;i++) {
+      await page.keyboard.press('Tab');
+      assert(await page.evaluate(()=>document.querySelector('#modal').contains(document.activeElement)));
+    }
+    await page.keyboard.press('Escape');
+    const picks = await page.evaluate(()=>window.JY_FEATURED);
+    assert.equal(picks.length,12);
+    for (const item of picks) {
+      const res = await page.request.get(new URL('works/'+item.id+'/',base).href);
+      assert(res.ok()); assert((await res.text()).includes('og:image'));
+      const image = await page.request.get(new URL('assets/featured/'+item.id+'.png',base).href);
+      assert(image.ok()); assert.equal((await image.body()).subarray(1,4).toString(),'PNG');
+      await visit('works/'+item.id+'/');
+      await page.waitForFunction(id=>document.querySelector('.ask [data-copy]')?.dataset.copy === id,item.id);
+      await page.waitForFunction(()=>document.querySelector('#preview')?.contentDocument?.body?.childElementCount>0);
+      assert((await page.locator('.ask p').first().innerText()).trim());
+      await page.locator('#v-code').click(); assert((await page.locator('#code').innerText()).trim());
+    }
+    await visit('ui/prompts.html');
+    assert((await page.locator('.mix-mount').first().boundingBox()).y < 240);
+    await page.locator('.pick-btn').first().click();
+    await page.locator('#mix-bar').click();
+    await page.locator('.comp-picks li').first().waitFor();
+    await page.locator('[data-lang=en]').click(); await page.locator('#out:not([disabled])').waitFor();
+    await page.reload(); await page.locator('#mix-bar').click();
+    assert.equal(await page.locator('.comp-picks li').count(),1);
+    await visit('ui/resume.html');
+    await page.locator('#src').fill('# Release QA');
+    await page.reload();
+    assert.equal(await page.locator('#src').inputValue(),'# Release QA');
+    const download = page.waitForEvent('download');
+    await page.locator('#dl-md').click();
+    assert.equal(await readFile(await (await download).path(),'utf8'),'# Release QA');
+    await page.locator('#src').fill('# QA\n\n## Projects\n'+Array.from({length:100},(_,i)=>'- Project item '+i).join('\n'));
+    await page.waitForFunction(()=>Number(document.querySelector('#pages').textContent.match(/\d+/)?.[0]) > 1);
+    await page.route('**/data/prompt-code/**', route => route.abort());
+    await visit('ui/prompts.html');
+    const retry = page.locator('.mix-mount > button').first();
+    await retry.waitFor();
+    await page.unroute('**/data/prompt-code/**');
+    await retry.click();
+    await page.locator('.mix-mount .ready').first().waitFor();
+    assert.deepEqual(errors,[]);
+    console.log(engine+' passed: 30 searches, 12 share pages and works, keyboard, mixer, draft persistence and export');
+  } finally { await browser.close(); }
+}
+run().catch(error => { console.error(error); process.exitCode=1; });

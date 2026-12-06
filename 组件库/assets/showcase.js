@@ -8,7 +8,7 @@ class WorkPrompt extends HTMLElement {
     label.textContent = '提示词';
     const excerpt = document.createElement('div');
     const chars = Array.from(value);
-    excerpt.textContent = chars.slice(0, 80).join('') || '正在加载…';
+    excerpt.textContent = (chars.length > 80 && this.dataset.summary || chars.slice(0, 80).join('')) || '正在加载…';
     this.replaceChildren(label, excerpt);
     if (chars.length <= 80) return;
     const details = document.createElement('details');

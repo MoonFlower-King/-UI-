@@ -57,3 +57,5 @@ body { padding-inline-start:var(--rail-width) }
   #site-rail { gap:4px }
   #rail-links,.rail-tools { gap:0 }
 }
+
+#rail-links a:nth-child(5) { margin-top:8px; border-top:1px solid var(--line) }

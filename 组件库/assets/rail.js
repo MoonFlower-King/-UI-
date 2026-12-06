@@ -23,10 +23,10 @@
   const links = [
     ['atlas', '动效图鉴', atlas ? './' : '../'],
     ['all', '组件词典', dictionary + '#all'],
-    ['home', '感觉翻译', dictionary + '#home'],
-    ['prompts', '提示词调配台', ui + 'prompts.html'],
     ['sites', '个人网站', dictionary + '#sites'],
     ['resumes', '简历模板', dictionary + '#resumes'],
+    ['home', '感觉翻译', dictionary + '#home'],
+    ['prompts', '提示词调配台', ui + 'prompts.html'],
   ];
   const active = page === 'editor' ? 'resumes' : page;
   rail.innerHTML = `
