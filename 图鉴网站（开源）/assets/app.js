@@ -106,7 +106,11 @@
   const resize = new ResizeObserver(records => {
     for (const { target, contentRect } of records) {
       const frame = target.querySelector('iframe[data-canvas]');
-      if (frame && contentRect.width) frame.style.transform = `scale(${contentRect.width / Number(frame.dataset.canvas)})`;
+      if (frame && contentRect.width) {
+        const scale = contentRect.width / Number(frame.dataset.canvas);
+        frame.style.height = contentRect.height / scale + 'px';
+        frame.style.transform = `scale(${scale})`;
+      }
     }
   });
   const base = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
@@ -150,13 +154,44 @@
       if (!target.firstElementChild) mount(target, byId.get(target.closest('[data-term]').dataset.term));
     }
   }, { rootMargin: '120px 0px' });
+  const siteTypes = $('#website-types');
+  const websiteFirst = [
+    'site-home-jiangyue', 'site-portfolio-brutal', 'site-blog-paper', 'site-photo-film',
+    'site-links-glass', 'site-garden-terminal', 'site-resume-mono', 'site-post-editorial', 'site-weekly-newspaper',
+  ];
+  function orderWebsites(terms) {
+    const buckets = new Map();
+    for (const term of terms) {
+      if (!buckets.has(term.catalogTopic)) buckets.set(term.catalogTopic, []);
+      buckets.get(term.catalogTopic).push(term);
+    }
+    const preferred = websiteFirst.map(id => byId.get(id)).filter(term => term && buckets.has(term.catalogTopic));
+    for (const term of preferred) {
+      const bucket = buckets.get(term.catalogTopic);
+      const index = bucket.indexOf(term);
+      if (index > 0) bucket.unshift(...bucket.splice(index, 1));
+    }
+    const order = new Set([...preferred.map(term => term.catalogTopic), ...buckets.keys()]);
+    const rows = [...order].map(topic => buckets.get(topic));
+    const result = [];
+    for (let index = 0; rows.some(row => index < row.length); index++) {
+      for (const row of rows) if (row[index]) result.push(row[index]);
+    }
+    return result;
+  }
+  function cardLabel(term, query) {
+    const [type, style] = term.group === 'websites' ? term.zh.split(' · ') : [];
+    return style
+      ? highlight(style, query) + `<span class="card-type">${highlight(type, query)}</span>`
+      : highlight(term.zh, query);
+  }
   const copyIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM16 9V4H4v12h5"/></svg>';
   function updateCards(matches, query, append) {
     const list = $('#list');
     const start = append ? list.children.length : 0;
     if (!append && list.children.length === Math.min(limit, matches.length) &&
       [...list.children].every((card, index) => card.dataset.term === matches[index].id)) {
-      [...list.children].forEach((card, index) => { card.querySelector('.zh').innerHTML = highlight(matches[index].zh, query); });
+      [...list.children].forEach((card, index) => { card.querySelector('.zh').innerHTML = cardLabel(matches[index], query); });
       return;
     }
     if (!append) {
@@ -164,9 +199,9 @@
       list.querySelectorAll('.stage').forEach(stage => resize.unobserve(stage));
       list.replaceChildren();
     }
-    list.insertAdjacentHTML('beforeend', matches.slice(start, limit).map(term => `<article class="card" id="${term.id}" data-term="${term.id}">
+    list.insertAdjacentHTML('beforeend', matches.slice(start, limit).map(term => `<article class="card${term.group === 'websites' ? ' website-card' : ''}" id="${term.id}" data-term="${term.id}">
       <div class="stage"></div>
-      <div class="caption"><h3><button class="zh" type="button" data-view="preview">${highlight(term.zh, query)}</button></h3>
+      <div class="caption"><h3><button class="zh" type="button" data-view="preview">${cardLabel(term, query)}</button></h3>
         <button class="copy" type="button" title="复制提示词" aria-label="复制${escape(term.zh)}的提示词">${copyIcon}</button>
       </div></article>`).join(''));
     for (let index = start; index < list.children.length; index++) previews.observe(list.children[index].firstElementChild);
@@ -193,6 +228,15 @@
         entries.push(entry);
       }
       $('#summary').textContent = entries.length + ' 个实时演示，含 ' + terms.length + ' 个视频演示';
+      for (const [id, topic] of topics) {
+        if (topic.group !== 'websites') continue;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'chip';
+        button.dataset.topic = id;
+        button.textContent = topic.name.split(' · ').at(-1);
+        siteTypes.append(button);
+      }
       filterScope = null;
       renderMainFilters();
       readHash();
@@ -212,7 +256,8 @@
       return fieldHit([group?.name, video?.theme, video?.type], q) ||
         (!directEpisodes.has(term.episode) && fieldHit(video?.keywords || [], q));
     });
-    const matches = direct.concat(context);
+    const results = direct.concat(context);
+    const matches = current === 'websites' && !q ? orderWebsites(results) : results;
     updateCards(matches, q, append);
     $('#collection-title').textContent = chapter(current)?.type || '全部演示';
     const episodeLink = $('#episode-link');
@@ -224,6 +269,13 @@
     const active = mainCategory();
     for (const button of $('#chips').children) button.setAttribute('aria-pressed', String(button.dataset.category === active));
     renderTopicOptions(active);
+    const browsingWebsites = active === 'websites';
+    $('#component-topic').hidden = browsingWebsites;
+    siteTypes.hidden = !browsingWebsites;
+    $('#q').placeholder = browsingWebsites ? '搜索网站类型或风格…' : '搜索吸顶、hover、加载…';
+    for (const button of siteTypes.children) {
+      button.setAttribute('aria-pressed', String(button.dataset.topic === current));
+    }
     $('#more').hidden = limit >= matches.length;
     $('#more').textContent = `加载更多（还有 ${Math.max(0, matches.length - limit)} 个）`;
   }
@@ -235,18 +287,22 @@
     render();
     if (index >= 0) document.getElementById(entries[index].id)?.scrollIntoView({ block: 'start' });
   }
-  function select(id) {
+  function select(id, resetScroll = true) {
     current = id || 'all';
     const url = new URL(location.href);
     url.hash = current === 'all' ? '' : current;
     history.replaceState(null, '', url.href);
     limit = batchSize;
     render();
-    window.scrollTo(0, 0);
+    if (resetScroll) window.scrollTo(0, 0);
   }
   $('#chips').onclick = event => {
     const button = event.target.closest('[data-category]');
     if (button) select(button.dataset.category);
+  };
+  siteTypes.onclick = event => {
+    const button = event.target.closest('[data-topic]');
+    if (button) select(button.dataset.topic, false);
   };
   $('#component-topic').onchange = event => select(event.target.value || mainCategory());
   $('#more').onclick = () => {

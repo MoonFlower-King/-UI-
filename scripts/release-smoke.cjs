@@ -45,6 +45,13 @@ async function run() {
     assert.equal(await page.locator('#list .card').count(),96);
     const counts = await page.locator('#chips [data-category]:not([data-category=all]) small').allTextContents();
     assert.equal(counts.reduce((sum, count) => sum + Number(count), 0), total);
+    await page.locator('[data-category=websites]').click();
+    const firstWebsiteTypes = await page.locator('.website-card .card-type').allTextContents();
+    assert.equal(new Set(firstWebsiteTypes.slice(0, 9)).size, 9);
+    await page.locator('#website-types [data-topic=cat-site-portfolio]').click();
+    assert.deepEqual([...new Set(await page.locator('.website-card .card-type').allTextContents())], ['作品集']);
+    await page.locator('#website-types [data-topic=websites]').click();
+    assert.equal(await page.locator('#count').innerText(), '117 个演示');
     await page.locator('[data-category=resumes]').click();
     assert.equal(await page.locator('#list .card').count(),22);
     assert.equal(await page.locator('#component-topic option[value="cat-hover"]').count(),0);

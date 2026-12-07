@@ -109,3 +109,16 @@ body:has(#site-rail[data-page=atlas]) .wrap { max-width:1580px }
 #component-topic { max-width:160px }
 #more { display:block; margin:20px auto 0; padding:8px 16px }
 @media(max-width:640px) { #component-topic { min-width:0; width:100%; max-width:100%; align-self:stretch } }
+
+#website-types { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 12px }
+#website-types .chip { padding:5px 10px; border:1px solid var(--line); background:var(--surface) }
+#website-types .chip[aria-pressed=true] { border-color:var(--ink); background:var(--ink); color:var(--bg) }
+.dock-tools:has(#component-topic[hidden]) .search { width:clamp(200px,20vw,260px) }
+.website-card .stage { aspect-ratio:16/10 }
+.website-card .caption { align-items:center; padding-block:5px }
+.card-type { display:block; margin-top:3px; font-size:11px; font-weight:400; color:var(--muted) }
+@media(max-width:640px) {
+  #website-types { flex-wrap:nowrap; overflow-x:auto; padding:3px 3px 6px }
+  .dock-tools:has(#component-topic[hidden]) { display:block }
+  .dock-tools:has(#component-topic[hidden]) .search { width:100% }
+}
