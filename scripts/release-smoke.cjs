@@ -27,7 +27,7 @@ async function run() {
     page.setDefaultTimeout(6500);
     const visit = path => page.goto(new URL(path, base).href);
     await visit('./');
-    await page.locator('#component-topic').waitFor();
+    await page.locator('[data-category=resumes]').waitFor();
     for (const [query, target] of examples) {
       await page.locator('#q').fill(query);
       const ids = await page.locator('.card:visible').evaluateAll(cards => cards.slice(0,3).map(card => window.GLOSSARY.terms.find(term => term.id === card.dataset.term)?.kit || card.dataset.term));
@@ -36,20 +36,26 @@ async function run() {
     await page.locator('#translate-query').click();
     assert.equal(await page.locator('#feel').inputValue(),examples.at(-1)[0]);
     await visit('./');
-    await page.locator('#component-topic').waitFor();
+    await page.locator('[data-category=resumes]').waitFor();
     assert.equal(await page.locator('#list .card').count(),48);
     const total = await page.evaluate(() => window.JY_ATLAS.entries.length);
     assert(total > 48);
     assert.equal(await page.locator('#count').innerText(), total + ' 个演示');
     await page.locator('#more').click();
     assert.equal(await page.locator('#list .card').count(),96);
+    const counts = await page.locator('#chips [data-category]:not([data-category=all]) small').allTextContents();
+    assert.equal(counts.reduce((sum, count) => sum + Number(count), 0), total);
+    await page.locator('[data-category=resumes]').click();
+    assert.equal(await page.locator('#list .card').count(),22);
+    assert.equal(await page.locator('#component-topic option[value="cat-hover"]').count(),0);
     await page.locator('#component-topic').selectOption('cat-resume-research');
     assert.equal(await page.locator('#list .card').count(),3);
     await page.locator('#list .zh').first().click();
     await page.frameLocator('#m-preview iframe').locator('article.cv').first().waitFor();
     await page.waitForFunction(() => document.querySelector('#m-prompt').textContent.includes('研究方向'));
     await page.keyboard.press('Escape');
-    await page.locator('[data-ep=EP02]').click();
+    await page.locator('[data-category=all]').click();
+    await page.locator('#component-topic').selectOption('EP02');
     assert.equal(await page.locator('#list .card').count(),6);
     await page.locator('#list .zh').first().click();
     await page.locator('#m-prompt:visible').waitFor();

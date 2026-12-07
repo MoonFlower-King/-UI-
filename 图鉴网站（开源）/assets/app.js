@@ -15,15 +15,62 @@
     return i < 0 ? escape(value) : escape(value.slice(0, i)) + '<mark>' + escape(value.slice(i, i + q.length)) + '</mark>' + escape(value.slice(i + q.length));
   };
   $('#summary').textContent = terms.length + ' 个视频演示';
-  const chip = (id, label, n) => `<button class="chip" data-ep="${id}" aria-pressed="false">${escape(label)} <small>${n}</small></button>`;
-  $('#chips').innerHTML = chip('all', '全部', terms.length) + episodes.map(e =>
-    chip(e.id, e.type, terms.filter(t => t.episode === e.id).length)).join('');
-
+  const groups = {
+    interaction: { type: '交互与动效', topics: ['overlay', 'hover', 'gesture', 'feedback', 'motion'] },
+    components: { type: '组件与布局', topics: ['layout', 'components', 'form', 'data', 'responsive', 'ux'] },
+    visual: { type: '视觉样式', topics: ['type', 'text', 'color', 'style', 'texture'] },
+    pages: { type: '页面与后台', topics: ['cases'], prefix: 'admin-' },
+    websites: { type: '个人网站', topics: [], prefix: 'site-' },
+    resumes: { type: '简历模板', topics: [], prefix: 'resume-' },
+  };
+  const groupOf = id => Object.keys(groups).find(key => {
+    const { topics, prefix } = groups[key];
+    return topics.includes(id) || (prefix && id.startsWith(prefix));
+  }) || 'components';
+  let filterScope;
   const featured = new Set(window.JY_FEATURED.map(item => item.id));
   const first = ['parallax', '3d-tilt', 'ripple-effect', 'bento-grid', 'drawer', 'skeleton-screen', 'glassmorphism', 'spring'];
   const byKit = new Map(terms.map(term => [term.kit, term]));
   const entries = [...first.map(id => byKit.get(id)).filter(Boolean), ...terms.filter(term => !first.includes(term.kit))];
-  const chapter = id => byEpisode.get(id) || topics.get(id);
+  const chapter = id => byEpisode.get(id) || topics.get(id) || (Object.hasOwn(groups, id) && groups[id]);
+  const inScope = (term, id) => id === 'all' || term.episode === id || term.catalogTopic === id || term.group === id;
+  function renderMainFilters() {
+    const all = [['all', '全部']];
+    for (const [key, group] of Object.entries(groups)) {
+      if (entries.some(term => term.group === key)) all.push([key, group.type]);
+    }
+    $('#chips').innerHTML = all.map(([id, label]) => {
+      const count = entries.filter(term => inScope(term, id)).length;
+      return `<button type="button" class="chip" data-category="${id}" aria-pressed="false">${label} <small>${count}</small></button>`;
+    }).join('');
+  }
+  const mainCategory = () => topics.get(current)?.group || (Object.hasOwn(groups, current) ? current : 'all');
+  function renderTopicOptions(active) {
+    const select = $('#component-topic');
+    if (filterScope !== active) {
+      filterScope = active;
+      const label = select.options[0];
+      label.textContent = active === 'all' ? '细分主题' : '全部细分主题';
+      select.replaceChildren(label);
+      for (const [id, group] of Object.entries(groups)) {
+        if (active !== 'all' && active !== id) continue;
+        const options = document.createElement('optgroup');
+        options.label = group.type;
+        for (const [value, topic] of topics) {
+          if (topic.group !== id) continue;
+          options.append(new Option(topic.name.split(' · ').at(-1) + ' ' + topic.count, value));
+        }
+        if (options.children.length) select.append(options);
+      }
+      if (active === 'all') {
+        const video = document.createElement('optgroup');
+        video.label = '视频系列';
+        for (const ep of episodes) video.append(new Option(ep.theme, ep.id));
+        select.append(video);
+      }
+    }
+    select.value = topics.has(current) || byEpisode.has(current) ? current : '';
+  }
   const loadCache = new Map();
   function loadScript(path) {
     if (loadCache.has(path)) return loadCache.get(path);
@@ -129,29 +176,32 @@
       const { categories, entries: previous } = window.JY_ATLAS;
       for (const topic of categories) {
         const id = 'cat-' + topic.id;
-        topics.set(id, { ...topic, type: topic.name });
-        $('#component-topic').append(new Option(topic.name, id));
+        topics.set(id, { ...topic, type: topic.name, group: groupOf(topic.id), count: 0 });
       }
       for (const component of previous) {
+        const topic = topics.get('cat-' + component.cat);
+        topic.count++;
         const video = byKit.get(component.id);
         if (video) {
           video.catalogTopic = 'cat-' + component.cat;
           video.keywords = component.keywords;
+          video.group = topic.group;
           continue;
         }
-        const entry = { ...component, episode: component.cat, catalogTopic: 'cat-' + component.cat, kit: component.id, say: component.lead, example: component.lead };
+        const entry = { ...component, episode: component.cat, catalogTopic: 'cat-' + component.cat, group: topic.group, kit: component.id, say: component.lead, example: component.lead };
         byId.set(entry.id, entry);
         entries.push(entry);
       }
       $('#summary').textContent = entries.length + ' 个实时演示，含 ' + terms.length + ' 个视频演示';
-      $('#component-topic').hidden = false;
+      filterScope = null;
+      renderMainFilters();
       readHash();
     });
   }
   function render(append = false) {
     const q = $('#q').value.trim().toLowerCase();
     const ep = byEpisode.get(current);
-    const scope = entries.filter(term => current === 'all' || term.episode === current || term.catalogTopic === current);
+    const scope = entries.filter(term => inScope(term, current));
     const direct = scope.filter(term => fieldHit([term.zh, term.en, term.say, term.example, term.demo ? term.prompt : '', ...(term.keywords || []), ...(aliases[term.kit] || [])], q));
     const directIds = new Set(direct.map(term => term.id));
     const directEpisodes = new Set(direct.map(term => term.episode));
@@ -171,9 +221,9 @@
     $('#empty').hidden = matches.length > 0;
     $('#translate-query').href = 'ui/index.html#home?feel=' + encodeURIComponent($('#q').value.trim());
     $('#count').textContent = matches.length + ' 个演示';
-    $('#chips').firstElementChild.querySelector('small').textContent = entries.length;
-    $('#component-topic').value = topics.has(current) ? current : '';
-    for (const b of $('#chips').children) b.setAttribute('aria-pressed', String(b.dataset.ep === current));
+    const active = mainCategory();
+    for (const button of $('#chips').children) button.setAttribute('aria-pressed', String(button.dataset.category === active));
+    renderTopicOptions(active);
     $('#more').hidden = limit >= matches.length;
     $('#more').textContent = `加载更多（还有 ${Math.max(0, matches.length - limit)} 个）`;
   }
@@ -192,12 +242,13 @@
     history.replaceState(null, '', url.href);
     limit = batchSize;
     render();
+    window.scrollTo(0, 0);
   }
   $('#chips').onclick = event => {
-    const button = event.target.closest('[data-ep]');
-    if (button) select(button.dataset.ep);
+    const button = event.target.closest('[data-category]');
+    if (button) select(button.dataset.category);
   };
-  $('#component-topic').onchange = event => select(event.target.value);
+  $('#component-topic').onchange = event => select(event.target.value || mainCategory());
   $('#more').onclick = () => {
     const firstNew = $('#list').children.length;
     limit += batchSize;
@@ -297,6 +348,7 @@
     }
   });
   addEventListener('hashchange', readHash);
+  renderMainFilters();
   readHash();
   restoreCatalog().catch(() => { $('#summary').textContent = terms.length + ' 个视频演示 · 组件库暂未加载'; });
 })();

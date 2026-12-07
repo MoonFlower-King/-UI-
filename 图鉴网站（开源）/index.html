@@ -12,9 +12,11 @@
 <div class="wrap">
 <header class="intro"><h1>动效图鉴</h1><p id="summary"></p></header>
 <nav class="dock" aria-label="搜索和主题筛选">
-  <div class="chips" id="chips" aria-label="主题"></div>
-  <select id="component-topic" aria-label="筛选组件库主题" hidden><option value="">组件库主题</option></select>
+  <div class="chips" id="chips" role="group" aria-label="主分类"></div>
+  <div class="dock-tools">
+  <select id="component-topic" aria-label="细分主题"><option value="">细分主题</option></select>
   <label class="search"><span aria-hidden="true">⚲</span><input type="search" id="q" aria-label="搜索术语或主题" placeholder="搜索吸顶、hover、加载…" autocomplete="off"><kbd>/</kbd></label>
+  </div>
 </nav>
 <main>
 <section id="library" tabindex="-1" aria-label="按主题浏览动效">
