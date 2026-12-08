@@ -998,7 +998,7 @@ export function siteCases() {
     const mods = modsFor(s, page);
     const lay = mods.length ? [`版式：${mods.map((m) => MODS[m][0]).join('；')}。`, `Layout: ${mods.map((m) => MODS[m][1]).join('; ')}.`] : ['', ''];
     out.push({
-      id: `site-${page.id}-${s.id}`, cat: page.cat, style: s.id,
+      id: `site-${page.id}-${s.id}`, cat: page.cat, style: s.id, layout: mods.slice().sort().join(' '),
       en: `${page.en} · ${s.en}`, zh: `${page.zh} · ${s.zh}`,
       lead: `${page.lead}这一版是「${s.zh}」风格：${s.use}`,
       vague: s.vague.map((v) => v.replace('{页}', page.zh)),

@@ -20,7 +20,7 @@
 </nav>
 <main>
 <section id="library" tabindex="-1" aria-label="按主题浏览动效">
-<div class="collection-head"><h2 id="collection-title">全部动效</h2><a id="episode-link" target="_blank" rel="noopener" hidden>整期动画 ↗</a><p id="count" role="status"></p></div>
+<div class="collection-head"><h2 id="collection-title" tabindex="-1">全部动效</h2><a id="episode-link" target="_blank" rel="noopener" hidden>整期动画 ↗</a><p id="count" role="status"></p></div>
 <div id="website-types" role="group" aria-label="网站类型" hidden><button type="button" class="chip" data-topic="websites">全部类型</button></div>
 <div id="list"></div>
 <button type="button" id="more" hidden>加载更多</button>
@@ -41,6 +41,13 @@
     <div class="pane stage" id="m-preview" data-pane="preview"></div>
     <pre class="pane code" data-pane="code" id="m-code" hidden></pre>
     <section class="m-prompt" id="m-prompt-panel"><h3>提示词</h3><p id="m-prompt" tabindex="-1"></p></section>
+    <nav id="m-related" aria-label="相关网站演示" hidden>
+      <a id="m-same-type">看同类网站</a>
+      <details id="m-same-style">
+        <summary>看同风格的其他页面</summary>
+        <div id="m-style-pages"></div>
+      </details>
+    </nav>
     <footer class="sheet-foot">
       <p id="m-status" role="status"></p>
       <a class="btn" id="m-kit" href="ui/">在江月 UI 打开</a>

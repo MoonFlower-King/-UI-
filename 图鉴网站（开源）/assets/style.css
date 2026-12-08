@@ -122,3 +122,16 @@ body:has(#site-rail[data-page=atlas]) .wrap { max-width:1580px }
   .dock-tools:has(#component-topic[hidden]) { display:block }
   .dock-tools:has(#component-topic[hidden]) .search { width:100% }
 }
+
+.website-overview { position:relative }
+.website-overview .zh { display:block; text-decoration:none }
+.website-overview .zh::after { content:''; position:absolute; inset:0; border-radius:inherit; cursor:pointer }
+.website-overview .zh:focus-visible { outline:none }
+.website-overview:focus-within { outline:3px solid var(--accent-ink); outline-offset:2px }
+.website-overview:hover .zh { text-decoration:underline }
+.website-detail .sheet { width:min(1120px,100%) }
+.website-detail #m-preview { aspect-ratio:auto; height:clamp(240px,56dvh,640px) }
+#m-related { display:grid; justify-items:start; gap:8px; padding:0 16px 12px; font-size:14px; line-height:20px }
+#m-related summary { cursor:pointer }
+#m-style-pages { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }
+#m-style-pages button { padding:8px 12px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2) }

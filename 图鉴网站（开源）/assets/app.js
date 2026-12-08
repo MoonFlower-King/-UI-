@@ -155,43 +155,51 @@
     }
   }, { rootMargin: '120px 0px' });
   const siteTypes = $('#website-types');
+  const websitesNav = $('#rail-links a[href="#websites"]');
+  const atlasNav = $('#rail-links a[href="./"]');
   const websiteFirst = [
     'site-home-jiangyue', 'site-portfolio-brutal', 'site-blog-paper', 'site-photo-film',
     'site-links-glass', 'site-garden-terminal', 'site-resume-mono', 'site-post-editorial', 'site-weekly-newspaper',
   ];
-  function orderWebsites(terms) {
-    const buckets = new Map();
+  const websiteRepresentatives = new Map(websiteFirst.map((id, index) => [id, index]));
+  function websiteOverview(terms) {
+    const representatives = new Map();
     for (const term of terms) {
-      if (!buckets.has(term.catalogTopic)) buckets.set(term.catalogTopic, []);
-      buckets.get(term.catalogTopic).push(term);
+      if (websiteRepresentatives.has(term.id) || !representatives.has(term.catalogTopic)) {
+        representatives.set(term.catalogTopic, term);
+      }
     }
-    const preferred = websiteFirst.map(id => byId.get(id)).filter(term => term && buckets.has(term.catalogTopic));
-    for (const term of preferred) {
-      const bucket = buckets.get(term.catalogTopic);
-      const index = bucket.indexOf(term);
-      if (index > 0) bucket.unshift(...bucket.splice(index, 1));
-    }
-    const order = new Set([...preferred.map(term => term.catalogTopic), ...buckets.keys()]);
-    const rows = [...order].map(topic => buckets.get(topic));
-    const result = [];
-    for (let index = 0; rows.some(row => index < row.length); index++) {
-      for (const row of rows) if (row[index]) result.push(row[index]);
-    }
-    return result;
+    const rank = term => websiteRepresentatives.get(term.id) ?? websiteRepresentatives.size;
+    return [...representatives.values()].sort((a, b) => rank(a) - rank(b));
   }
-  function cardLabel(term, query) {
+  function compareLayouts(terms) {
+    const representative = terms.find(term => websiteRepresentatives.has(term.id));
+    const ordered = representative ? [representative, ...terms.filter(term => term !== representative)] : terms;
+    const seen = new Set();
+    const distinct = [], rest = [];
+    for (const term of ordered) {
+      const layout = term.layout || '';
+      (seen.has(layout) ? rest : distinct).push(term);
+      seen.add(layout);
+    }
+    return distinct.concat(rest);
+  }
+  function websiteType(term) {
+    return term.zh.split(' · ')[0];
+  }
+  function cardLabel(term, query, overview) {
     const [type, style] = term.group === 'websites' ? term.zh.split(' · ') : [];
-    return style
-      ? highlight(style, query) + `<span class="card-type">${highlight(type, query)}</span>`
-      : highlight(term.zh, query);
+    if (!style) return highlight(term.zh, query);
+    const [title, subtitle] = overview ? [type, style] : [style, type];
+    return highlight(title, query) + `<span class="card-type">${highlight(subtitle, query)}</span>`;
   }
   const copyIcon = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM16 9V4H4v12h5"/></svg>';
-  function updateCards(matches, query, append) {
+  function updateCards(matches, query, append, overview) {
     const list = $('#list');
     const start = append ? list.children.length : 0;
     if (!append && list.children.length === Math.min(limit, matches.length) &&
-      [...list.children].every((card, index) => card.dataset.term === matches[index].id)) {
-      [...list.children].forEach((card, index) => { card.querySelector('.zh').innerHTML = cardLabel(matches[index], query); });
+      [...list.children].every((card, index) => card.dataset.term === matches[index].id && card.classList.contains('website-overview') === overview)) {
+      [...list.children].forEach((card, index) => { card.querySelector('.zh').innerHTML = cardLabel(matches[index], query, overview); });
       return;
     }
     if (!append) {
@@ -199,11 +207,16 @@
       list.querySelectorAll('.stage').forEach(stage => resize.unobserve(stage));
       list.replaceChildren();
     }
-    list.insertAdjacentHTML('beforeend', matches.slice(start, limit).map(term => `<article class="card${term.group === 'websites' ? ' website-card' : ''}" id="${term.id}" data-term="${term.id}">
-      <div class="stage"></div>
-      <div class="caption"><h3><button class="zh" type="button" data-view="preview">${cardLabel(term, query)}</button></h3>
-        <button class="copy" type="button" title="复制提示词" aria-label="复制${escape(term.zh)}的提示词">${copyIcon}</button>
-      </div></article>`).join(''));
+    list.insertAdjacentHTML('beforeend', matches.slice(start, limit).map(term => {
+      const label = cardLabel(term, query, overview);
+      const caption = overview
+        ? `<h3><a class="zh" href="#${term.catalogTopic}" data-website-topic="${term.catalogTopic}">${label}</a></h3>`
+        : `<h3><button class="zh" type="button" data-view="preview">${label}</button></h3>
+          <button class="copy" type="button" title="复制提示词" aria-label="复制${escape(term.zh)}的提示词">${copyIcon}</button>`;
+      const cardClass = overview ? ' website-card website-overview' : term.group === 'websites' ? ' website-card' : '';
+      return `<article class="card${cardClass}" id="${term.id}" data-term="${term.id}">
+        <div class="stage"${overview ? ' inert' : ''}></div><div class="caption">${caption}</div></article>`;
+    }).join(''));
     for (let index = start; index < list.children.length; index++) previews.observe(list.children[index].firstElementChild);
   }
   function restoreCatalog() {
@@ -257,19 +270,28 @@
         (!directEpisodes.has(term.episode) && fieldHit(video?.keywords || [], q));
     });
     const results = direct.concat(context);
-    const matches = current === 'websites' && !q ? orderWebsites(results) : results;
-    updateCards(matches, q, append);
-    $('#collection-title').textContent = chapter(current)?.type || '全部演示';
+    const active = mainCategory();
+    const browsingWebsites = active === 'websites';
+    const activeNav = browsingWebsites ? websitesNav : atlasNav;
+    const inactiveNav = browsingWebsites ? atlasNav : websitesNav;
+    inactiveNav?.removeAttribute('aria-current');
+    activeNav?.setAttribute('aria-current', 'page');
+    const overview = current === 'websites' && !q;
+    let matches = results;
+    if (overview) matches = websiteOverview(results);
+    else if (browsingWebsites && !q) matches = compareLayouts(results);
+    updateCards(matches, q, append, overview);
+    const collection = chapter(current);
+    const title = collection?.type || '全部演示';
+    $('#collection-title').textContent = browsingWebsites ? title.split(' · ').at(-1) : title;
     const episodeLink = $('#episode-link');
     episodeLink.hidden = !ep;
     if (ep) episodeLink.href = 'episodes/' + ep.id + '/index.html';
     $('#empty').hidden = matches.length > 0;
     $('#translate-query').href = 'ui/index.html#home?feel=' + encodeURIComponent($('#q').value.trim());
-    $('#count').textContent = matches.length + ' 个演示';
-    const active = mainCategory();
+    $('#count').textContent = overview ? `${matches.length} 种类型 · ${scope.length} 个演示` : matches.length + ' 个演示';
     for (const button of $('#chips').children) button.setAttribute('aria-pressed', String(button.dataset.category === active));
     renderTopicOptions(active);
-    const browsingWebsites = active === 'websites';
     $('#component-topic').hidden = browsingWebsites;
     siteTypes.hidden = !browsingWebsites;
     $('#q').placeholder = browsingWebsites ? '搜索网站类型或风格…' : '搜索吸顶、hover、加载…';
@@ -287,11 +309,14 @@
     render();
     if (index >= 0) document.getElementById(entries[index].id)?.scrollIntoView({ block: 'start' });
   }
-  function select(id, resetScroll = true) {
+  function select(id, resetScroll = true, push = false) {
     current = id || 'all';
     const url = new URL(location.href);
     url.hash = current === 'all' ? '' : current;
-    history.replaceState(null, '', url.href);
+    if (url.href !== location.href) {
+      if (push) history.pushState(null, '', url.href);
+      else history.replaceState(null, '', url.href);
+    }
     limit = batchSize;
     render();
     if (resetScroll) window.scrollTo(0, 0);
@@ -302,7 +327,7 @@
   };
   siteTypes.onclick = event => {
     const button = event.target.closest('[data-topic]');
-    if (button) select(button.dataset.topic, false);
+    if (button) select(button.dataset.topic, false, true);
   };
   $('#component-topic').onchange = event => select(event.target.value || mainCategory());
   $('#more').onclick = () => {
@@ -339,7 +364,9 @@
     $('#m-prompt-panel').hidden = name === 'code';
   }
   function openModal(t, view) {
-    open = t; lastFocus = document.activeElement;
+    const modal = $('#modal');
+    if (!modal.open) lastFocus = document.activeElement;
+    open = t;
     $('#m-en').textContent = t.en; $('#m-title').textContent = t.zh;
     $('#m-example').textContent = t.example;
     $('#m-status').textContent = '';
@@ -353,8 +380,26 @@
       });
     }
     $('#m-kit').href = featured.has(t.kit) ? `works/${t.kit}/` : `ui/#${t.kit}`;
+    const website = t.group === 'websites';
+    modal.classList.toggle('website-detail', website);
+    $('#m-related').hidden = !website;
+    if (website) {
+      const sameType = $('#m-same-type');
+      sameType.href = '#' + t.catalogTopic;
+      sameType.dataset.websiteTopic = t.catalogTopic;
+      const related = entries.filter(term => term.group === 'websites' && term.style && term.style === t.style && term.catalogTopic !== t.catalogTopic);
+      const sameStyle = $('#m-same-style');
+      sameStyle.hidden = !related.length;
+      sameStyle.open = false;
+      $('#m-style-pages').innerHTML = related.map(term => `<button type="button" data-related-term="${term.id}">${escape(websiteType(term))}</button>`).join('');
+    }
     tab(view);
-    $('#modal').hidden = false; $('#modal').showModal(); document.body.style.overflow = 'hidden';
+    if (!modal.open) {
+      modal.hidden = false;
+      modal.showModal();
+      document.body.style.overflow = 'hidden';
+    }
+    modal.querySelector('.sheet').scrollTop = 0;
     mount($('#m-preview'), t);
     if (view === 'prompt') $('#m-prompt').focus();
     else $('#m-close').focus();
@@ -375,7 +420,22 @@
       (event.shiftKey ? controls.at(-1) : controls[0]).focus();
     }
   });
-  $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+  function enterWebsiteType(event, topic) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if ($('#modal').open) closeModal();
+    $('#q').value = '';
+    select(topic, true, true);
+    $('#collection-title').focus({ preventScroll: true });
+  }
+  websitesNav?.addEventListener('click', event => enterWebsiteType(event, 'websites'));
+  $('#modal').addEventListener('click', event => {
+    if (event.target.id === 'modal') closeModal();
+    const link = event.target.closest('[data-website-topic]');
+    if (link) enterWebsiteType(event, link.dataset.websiteTopic);
+    const related = event.target.closest('[data-related-term]');
+    if (related) openModal(byId.get(related.dataset.relatedTerm), 'preview');
+  });
   async function copyTerm(term, field, folder, label) {
     try {
       const value = await content(term, field, folder);
@@ -387,6 +447,8 @@
   $('#m-copy-code').onclick = () => copyTerm(open, 'code', 'code', '代码');
   $('#m-copy-prompt').onclick = () => copyTerm(open, 'prompt', 'text', '提示词');
   document.querySelector('main').onclick = async event => {
+    const link = event.target.closest('[data-website-topic]');
+    if (link) { enterWebsiteType(event, link.dataset.websiteTopic); return; }
     const button = event.target.closest('.caption button');
     const owner = button?.closest('[data-term]');
     if (!owner) return;
