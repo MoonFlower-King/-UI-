@@ -1,6 +1,6 @@
-// 「简历模板」栏目的案例生成器：多种风格（assets/resume-styles.js）× 一份示例简历（assets/resume-sample.js）。
+// 「简历模板」栏目的案例生成器：经典模板、岗位示例与版式共用填写页的脚本。
 // 解析和渲染用的是 assets/resume-core.js —— 和在线填写页 resume.html 是同一份代码，所以栏目里看到的和自己填出来的一模一样。
-// 那三个文件是浏览器里的普通脚本，这里用 node:vm 跑一遍拿到结果，不用复制一份 Node 版。
+// 这些文件是浏览器里的普通脚本，这里用 node:vm 运行。
 // 每个案例的代码自包含：中英文两份简历 + 切换按钮 + 打印按钮 + 全部样式，复制走存成 .html 就能用。
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -9,7 +9,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const ASSETS = join(dirname(fileURLToPath(import.meta.url)), '../assets');
 const ctx = createContext({});
-for (const f of ['resume-core.js', 'resume-styles.js', 'resume-sample.js']) runInContext(readFileSync(join(ASSETS, f), 'utf8'), ctx, { filename: f });
+for (const f of ['resume-core.js', 'resume-styles.js', 'resume-sample.js', 'resume-profiles.js', 'resume-collection.js']) runInContext(readFileSync(join(ASSETS, f), 'utf8'), ctx, { filename: f });
 const { JY_RESUME: R, JY_RESUME_STYLES: STYLES, JY_RESUME_SAMPLE: SAMPLE } = ctx;
 
 // 栏目、编辑器共用组名；分类元信息在 categories.json。
@@ -41,7 +41,7 @@ const SWITCH = `document.querySelector('.cv-bar').addEventListener('click', (e) 
 });`;
 
 function code(s) {
-  const example = ctx.JY_RESUME_EXAMPLES[s.group] || SAMPLE;
+  const example = s.example || ctx.JY_RESUME_EXAMPLES[s.group] || SAMPLE;
   const zh = R.render(R.parse(example.zh), s, 'zh').replace('<article ', '<article data-lang="zh" ');
   const en = R.render(R.parse(example.en), s, 'en').replace('<article ', '<article data-lang="en" hidden ');
   return `<div class="cv-desk">
@@ -73,7 +73,7 @@ export function resumeCases() {
   return STYLES.map((s) => {
     if (!GROUP[s.group]) throw new Error(`assets/resume-styles.js：「${s.zh}」的 group 只能是 ${Object.keys(GROUP).join(' / ')}`);
     if (!LAYOUT[s.layout]) throw new Error(`assets/resume-styles.js：「${s.zh}」的 layout 只能是 ${Object.keys(LAYOUT).join(' / ')}`);
-    const example = ctx.JY_RESUME_EXAMPLES[s.group];
+    const example = s.example || ctx.JY_RESUME_EXAMPLES[s.group];
     const brief = lang => {
       if (!example) return PROMPT[lang === 'zh' ? 0 : 1];
       const sections = R.parse(example[lang]).sections.map(section => section.title).join(lang === 'zh' ? '、' : ', ');
@@ -81,14 +81,14 @@ export function resumeCases() {
         : `Create a printable bilingual A4 resume. Start with the name, role and contact details. Include: ${sections}.`;
     };
     const layout = example && s.layout !== 'single'
-      ? [`${s.layout === 'side-left' ? '左' : '右'}侧窄栏放简短清单，主栏展示主要经历`,
-         `A narrow ${s.layout === 'side-left' ? 'left' : 'right'} column holds short lists, with narrative entries in the main column`]
+      ? [`${s.layout === 'side-left' ? '左' : '右'}侧窄栏放简短清单，主栏展示主要经历${s.contactSide ? "，联系方式放在侧栏" : ""}`,
+         `A narrow ${s.layout === 'side-left' ? 'left' : 'right'} column holds short lists${s.contactSide ? " and contact details" : ""}, with narrative entries in the main column`]
       : LAYOUT[s.layout];
     return {
       id: `resume-${s.id}`, cat: GROUP[s.group],
       en: `${example ? 'Resume' : 'Developer Resume'} · ${s.en}`, zh: `${example ? ctx.JY_RESUME_GROUPS[s.group] : '程序员简历'} · ${s.zh}`,
       lead: example ? s.desc : s.use,
-      vague: s.vague, terms: ['Resume 简历', 'Print Stylesheet 打印样式', s.term],
+      ...(s.keywords ? { keywords: s.keywords } : { vague: s.vague }), terms: ['Resume 简历', 'Print Stylesheet 打印样式', s.term],
       prompt: `${brief('zh')}\n版式：${layout[0]}。\n${PRINT[0]}\n风格：${s.desc}`,
       promptEn: `${brief('en')}\nLayout: ${layout[1]}.\n${PRINT[1]}\nStyle: ${s.descEn}`,
       canvas: 900, editor: `resume.html#${s.id}`,

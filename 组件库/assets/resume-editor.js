@@ -10,7 +10,7 @@ const state = Object.assign({ tpl: 'minimal', lang: 'zh', text: {} }, store.get(
 const fromHash = decodeURIComponent(location.hash.slice(1));
 if (STYLES.some((s) => s.id === fromHash)) state.tpl = fromHash;
 if (!STYLES.some((s) => s.id === state.tpl)) state.tpl = STYLES[0].id;
-const exampleOf = lang => (window.JY_RESUME_EXAMPLES[tplOf().group] || SAMPLE)[lang];
+const exampleOf = lang => (tplOf().example || window.JY_RESUME_EXAMPLES[tplOf().group] || SAMPLE)[lang];
 const textOf = lang => state.text[lang] ?? exampleOf(lang);
 const tplOf = () => STYLES.find((s) => s.id === state.tpl);
 const save = () => {

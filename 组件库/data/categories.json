@@ -674,6 +674,38 @@
     "items": []
   },
   {
+    "id": "resume-engineering",
+    "name": "简历模板 · 工程与数据",
+    "intro": "前端、后端、数据分析和可靠性工程，突出性能、交付和可复核的技术成果。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
+    "id": "resume-product",
+    "name": "简历模板 · 产品与设计",
+    "intro": "产品经理、体验设计和视觉设计，突出判断过程、代表作品与业务结果。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
+    "id": "resume-growth",
+    "name": "简历模板 · 增长与客户",
+    "intro": "增长运营与客户成功，展示用户采用、渠道实验、风险跟进和续约成果。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
+    "id": "resume-business",
+    "name": "简历模板 · 咨询与财务",
+    "intro": "管理咨询与财务分析，突出诊断、测算和能向团队交付的方案。",
+    "section": "resume",
+    "generated": "resume",
+    "items": []
+  },
+  {
     "id": "resume-one",
     "name": "简历模板 · 单栏",
     "intro": "从上到下一条线读完：极简、时间轴、终端、经典衬线、README 文档风和江上明月。最稳妥，也最好被招聘系统识别。",

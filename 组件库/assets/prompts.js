@@ -18,7 +18,7 @@ const loadCode = (g) => load('prompt-code', 'JY_PROMPT_CODE', g);
 // 全文下载后直接并进词条对象，之后 it.prompt 等字段就能用了
 const hasText = (id) => 'prompt' in byId[id];
 const loadText = (g) => load('prompt-text', 'JY_PROMPT_TEXT', g).then((t) => {
-  for (const [id, x] of Object.entries(t)) if (!hasText(id)) { Object.assign(byId[id], x); fillText(id); }
+  for (const [id, x] of Object.entries(t)) if (!hasText(id)) Object.assign(byId[id], x);
 });
 const needText = (ids) => Promise.all([...new Set(ids.map((id) => byId[id].group))].map(loadText));
 
@@ -140,7 +140,6 @@ const SHADOW_CSS = ':host{all:initial;display:block;position:relative;width:100%
 async function paint(host) {
   if (host.shadowRoot) return;
   const it = byId[host.dataset.id], stage = groupById[it.group].stage;
-  loadText(it.group).catch(() => {});
   const code = (await loadCode(it.group))[it.id];
   if (host.shadowRoot) return;
   host.attachShadow({ mode: 'open' }).innerHTML = `<style>${SHADOW_CSS}</style>${stage ? stages[stage] : ''}\n${it.kit ? `<style>${kits[it.kit]}</style>` : ''}${it.layout ? `<style>${kits[`layout-${it.layout}`]}</style>` : ''}${code}`;
@@ -168,29 +167,37 @@ const runner = new IntersectionObserver((es) => es.forEach((e) => e.target.class
 const fit = new ResizeObserver((es) => es.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
 
 function card(it) {
-  return `<article class="card mix-card" data-card="${it.id}">
-    <div class="mix-mount"><div class="thumb" data-toggle="${it.id}"><div class="poster" data-id="${it.id}" aria-hidden="true"></div><span class="tick" aria-hidden="true">✓</span>${it.layout ? `<span class="lay">版式 · ${esc(layouts[it.layout])}</span>` : ''}</div></div>
-    <div class="mix-body">
-      <div class="mix-title"><h3>${esc(it.zh)}<small>${esc(it.en)}</small></h3><button class="pick-btn" data-toggle="${it.id}"></button></div>
-      <p class="mix-lead">${esc(it.lead)}</p>
-      <work-prompt data-mix="${it.id}" data-value="${esc(it.prompt || '')}"></work-prompt><button class="btn sm" data-copy-one="${it.id}">复制中文提示词</button><details data-text="${it.id}"><summary>英文提示词与使用说明</summary>${hasText(it.id) ? textBody(it) : '<p class="mix-loading">正在载入…</p>'}</details>
-    </div></article>`;
+  return `<article class="card mix-card preview-card" data-card="${it.id}">
+    <div class="mix-mount"><div class="thumb" data-toggle="${it.id}"><div class="poster" data-id="${it.id}" aria-hidden="true"></div><span class="tick" aria-hidden="true">✓</span>${it.layout ? `<span class="lay">${esc(layouts[it.layout])}</span>` : ''}</div></div>
+    <div class="mix-body"><div class="mix-title"><h3><button type="button" class="mix-detail-link" data-detail="${it.id}">${esc(it.zh)}</button><small title="${esc(it.en)}">${esc(it.en)}</small></h3><button type="button" class="pick-btn" data-toggle="${it.id}"></button></div></div>
+  </article>`;
 }
-// 卡片折叠区里的提示词全文：这一组的全文下载好之后填进去
-const textBody = (it) => `<dl><dt>English</dt><dd lang="en">${esc(it.promptEn)}</dd>
-        <dt class="warn">容易用错</dt><dd>${esc(it.avoid)}</dd>${it.tip ? `<dt>小贴士</dt><dd>${esc(it.tip)}</dd>` : ''}${it.alias ? `<dt>也叫</dt><dd>${it.alias.map(esc).join('、')}</dd>` : ''}</dl>
-        <button class="btn sm" data-copy-en="${it.id}">复制英文提示词</button>`;
-function fillText(id) {
-  const d = document.querySelector(`details[data-text="${id}"]`);
-  const excerpt = document.querySelector(`work-prompt[data-mix="${id}"]`);
-  if (excerpt) excerpt.setAttribute('data-value', byId[id].prompt);
-  if (d) d.innerHTML = `<summary>英文提示词与使用说明</summary>${textBody(byId[id])}`;
+const detail = $('#mix-detail');
+function openDetail(it) {
+  detail.innerHTML = `<header><h2 id="mix-detail-title">${esc(it.zh)}<small>${esc(it.en)}</small></h2><button type="button" class="icon-btn" data-close-detail aria-label="关闭" autofocus>✕</button></header>
+    <div class="mix-mount"><div class="thumb"><div class="poster run" data-id="${it.id}" aria-hidden="true"></div></div></div>
+    <p class="mix-detail-lead">${esc(it.lead)}</p><div class="mix-detail-text" aria-live="polite">正在载入提示词…</div><div class="mix-detail-status" data-dialog-toast role="status"></div>`;
+  detail.showModal();
+  const mount = $('.thumb', detail);
+  fit.observe(mount);
+  detail.addEventListener('close', () => fit.unobserve(mount), { once: true });
+  renderPreview($('.poster', detail));
+  const text = $('.mix-detail-text', detail);
+  const showText = () => {
+    text.innerHTML = `<h3>中文提示词</h3><p>${esc(it.prompt)}</p><button class="btn sm" type="button" data-copy-one="${it.id}">复制中文提示词</button>
+      <h3>英文提示词</h3><p lang="en">${esc(it.promptEn)}</p><button class="btn sm" type="button" data-copy-en="${it.id}">复制英文提示词</button>
+      <h3>使用说明</h3><p>${esc(it.avoid)}${it.tip ? '<br>' + esc(it.tip) : ''}</p>${it.alias ? `<p>也叫 ${it.alias.map(esc).join('、')}</p>` : ''}`;
+  };
+  if (hasText(it.id)) showText();
+  else loadText(it.group).then(showText, () => { text.textContent = '提示词加载失败，请重新打开词条。'; });
 }
 function syncCards() {
   $$('[data-card]').forEach((c) => {
     const on = picked.includes(c.dataset.card);
     c.classList.toggle('on', on);
-    const b = $('.pick-btn', c); b.textContent = on ? '✓ 已选' : '+ 选用'; b.setAttribute('aria-pressed', on);
+    const b = $('.pick-btn', c); b.textContent = on ? '✓' : '+'; b.setAttribute('aria-pressed', on);
+    b.title = on ? '取消选用' : '选用';
+    b.setAttribute('aria-label', `${b.title}：${byId[c.dataset.card].zh}`);
   });
 }
 
@@ -206,7 +213,7 @@ function renderMain() {
     ${kinds.map((k) => { const gs = groups.filter((g) => g.kind === k.id); return `<section class="kind" id="k-${k.id}"><header class="kind-head"><h2 class="h2">${esc(k.name)}<small>${esc(k.en)}</small></h2>
       ${gs.length > 2 ? `<details class="jump-picker"><summary>选择分组</summary><nav class="group-jump" aria-label="跳到分组">${gs.map((g) => `<a href="#g-${g.id}">${esc(g.name)}<small>${g.count}</small></a>`).join('')}</nav></details>` : ''}</header>
       ${gs.map((g) => `<div class="group" id="g-${g.id}"><div class="group-head"><h2>${esc(g.name)}</h2><span class="rule">${g.pick === 'one' ? '单选' : '可多选'}</span></div>
-        <div class="grid">${items.filter((it) => it.group === g.id).map(card).join('')}</div></div>`).join('')}</section>`; }).join('')}
+        <div class="grid preview-grid">${items.filter((it) => it.group === g.id).map(card).join('')}</div></div>`).join('')}</section>`; }).join('')}
     <footer class="site-foot"><span>江月 UI 设计 · MIT 开源</span><a href="index.html">江月 UI 词典</a><a href="../">UI 提示词图鉴</a><span>预览全部是原创代码；提示词为本站原创整理，可自由使用</span></footer>`;
   $$('.poster').forEach((p) => { painter.observe(p); runner.observe(p); });
   $$('.thumb').forEach((t) => fit.observe(t));
@@ -269,6 +276,9 @@ function search(q) {
 }
 
 document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('[data-detail]');
+  if (trigger) openDetail(byId[trigger.dataset.detail]);
+  if (e.target === detail || e.target.closest('[data-close-detail]')) detail.close();
   const t = e.target.closest('#main [data-toggle]'); if (t) toggle(t.dataset.toggle);
   const button = e.target.closest('[data-copy-one], [data-copy-en]');
   if (button) {
@@ -278,7 +288,7 @@ document.addEventListener('click', (e) => {
     else loadText(it.group).then(copyPrompt, () => toast('提示词加载失败，请再试一次'));
   }
 });
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && composer.classList.contains('open')) closeComposer(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !detail.open && composer.classList.contains('open')) closeComposer(); });
 
 renderMain();
 renderComposer();

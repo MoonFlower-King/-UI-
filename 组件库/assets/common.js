@@ -13,15 +13,20 @@ const store = {
 };
 
 /* ---------------- 底部提示条、复制 ---------------- */
-let toastTimer;
+let toastTimer, previousToast;
 function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  const target = $('dialog[open] [data-dialog-toast]') || $('#toast');
+  clearTimeout(toastTimer);
+  previousToast?.classList.remove('show');
+  target.textContent = msg;
+  target.classList.add('show');
+  previousToast = target;
+  toastTimer = setTimeout(() => target.classList.remove('show'), 1800);
 }
 function copy(text, done = '已复制，粘贴给 AI 就行') {
   const fallback = () => {
     const ta = Object.assign(document.createElement('textarea'), { value: text });
-    document.body.append(ta); ta.select();
+    ($('dialog[open]') || document.body).append(ta); ta.select();
     let copied = false;
     try { copied = document.execCommand('copy'); } catch {}
     ta.remove();

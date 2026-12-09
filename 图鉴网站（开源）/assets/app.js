@@ -294,7 +294,8 @@
     renderTopicOptions(active);
     $('#component-topic').hidden = browsingWebsites;
     siteTypes.hidden = !browsingWebsites;
-    $('#q').placeholder = browsingWebsites ? '搜索网站类型或风格…' : '搜索吸顶、hover、加载…';
+    $('#q').placeholder = browsingWebsites ? '搜索网站类型或风格…'
+      : active === 'resumes' ? '搜索岗位或简历版式…' : '搜索吸顶、hover、加载…';
     for (const button of siteTypes.children) {
       button.setAttribute('aria-pressed', String(button.dataset.topic === current));
     }

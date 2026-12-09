@@ -134,7 +134,10 @@ function toggleBasket(id) {
 function syncAddBtn(b) {
   const on = inBasket(b.dataset.add);
   b.setAttribute('aria-pressed', on);
-  b.textContent = on ? '✓ 已在篮子' : '+ 篮子';
+  if (b.classList.contains('preview-action')) {
+    b.title = on ? '从篮子移除' : '加入篮子';
+    b.setAttribute('aria-label', `${b.title}：${byId[b.dataset.add].zh}`);
+  } else b.textContent = on ? '✓ 已在篮子' : '+ 篮子';
 }
 const basketPrompt = () => basket.length
   ? '请按下面的要求修改界面：\n\n' + basket.map((id, i) => `${i + 1}. 【${byId[id].en} · ${byId[id].zh}】${byId[id].prompt}`).join('\n\n') : '';
@@ -305,31 +308,26 @@ addEventListener('message', (e) => {
   else if (e.data?.jyFit) { measured.add(t.dataset.id); setFit(t.dataset.id, ...e.data.jyFit); }
 });
 const fit = new ResizeObserver((entries) => entries.forEach((e) => e.target.style.setProperty('--tw', e.contentRect.width)));
-function card(c) {
-  const showcase = document.querySelector('.shell').classList.contains('browse');
-  const paper = showcase && secOf(c.cat)?.key === 'resume';
-  return `<article class="card catalog-item${showcase ? ' work' : ''}"><div class="mount${paper ? ' paper-mount' : ''}">
+const actionIcon = (path) => `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`;
+const copyIcon = actionIcon('M7 7h10v10H7zM13 7V3H3v10h4');
+const basketIcon = actionIcon('M3 8h14l-2 8H5z M6 8l4-5 4 5');
+function card(c, { showType = false } = {}) {
+  const paper = Boolean(c.editor);
+  const section = secOf(c.cat);
+  const label = showType ? 0 : -1;
+  const cardTitle = (text) => paper ? text.split(' · ').slice(1).join(' · ') : section ? text.split(' · ').at(label) : text;
+  const title = cardTitle(c.zh), english = cardTitle(c.en);
+  return `<article class="card catalog-item preview-card"><div class="mount${paper ? ' paper-mount' : ''}">
     <div class="thumb" data-id="${c.id}"${vwOf(c) ? ` style="--vw:${vwOf(c)}"` : ''}><div class="poster" aria-hidden="true"></div>
-<span class="live">点一下，换你来玩</span></div>${paper ? `<a class="paper-link" href="#${c.id}" aria-label="放大查看${esc(c.zh)}"></a>` : ''}</div>
-    <div class="card-body"><span class="scope">${esc(shortName(catById[c.cat]))}</span><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(c.zh)}</a><small>${esc(c.en)}</small></h3>
-      ${showcase ? `<work-prompt data-item="${c.id}" data-summary="${esc(featuredById.get(c.id)?.summary || c.lead)}"></work-prompt>` : ''}
-      <div class="card-actions">${showcase && c.editor ? `<a class="glass-btn use-template" href="${esc(c.editor)}">用这套填写</a>` : ''}<button class="glass-btn" data-copy="${c.id}">复制提示词</button><button class="glass-btn add-btn" data-add="${c.id}"></button></div></div>
+    <span class="live">点一下，换你来玩</span></div>${paper ? `<a class="paper-link" href="#${c.id}" aria-label="放大查看${esc(c.zh)}" tabindex="-1"></a>` : ''}</div>
+    <div class="card-body"><h3 class="card-title"><a href="#${c.id}" title="${esc(c.lead)}">${esc(title)}</a><small title="${esc(c.en)}">${esc(english)}</small></h3>
+      <div class="card-actions"><button class="preview-action" type="button" data-copy="${c.id}" title="复制提示词" aria-label="复制提示词：${esc(c.zh)}">${copyIcon}</button><button class="preview-action" type="button" data-add="${c.id}">${basketIcon}</button></div></div>
+    ${paper ? `<a class="glass-btn use-template" href="${esc(c.editor)}">用这套填写</a>` : ''}
   </article>`;
 }
 // 换页时上一页的卡片都被删掉了，把它们从播放名单里清出去
 function forget() { [...inView].forEach((t) => { if (!t.isConnected) inView.delete(t); }); [...playing].forEach((t) => { if (!t.isConnected) stop(t); }); }
-const promptObserver = new IntersectionObserver(entries => {
-  for (const {target, isIntersecting} of entries) {
-    if (!isIntersecting) continue;
-    promptObserver.unobserve(target);
-    const id = target.dataset.item;
-    withText([id]).then(() => target.setAttribute('data-value', byId[id].prompt), () => {
-      target.textContent = '提示词加载失败，点复制提示词可重试。';
-    });
-  }
-}, {rootMargin: '160px'});
 function hydrate(root) {
-  $$('work-prompt', root).forEach(p => promptObserver.observe(p));
   forget();
   $$('.thumb', root).forEach((t) => {
     const cardEl = t.closest('.card');
@@ -360,7 +358,7 @@ function score(c, f) {
   if (zh.startsWith(f) || en.startsWith(f)) return 80;
   if (zh.includes(f) || en.includes(f)) return 60;
   if ((c.episode || '').toLowerCase() === f) return 50;
-  if ([...(c.vague || []), ...(c.terms || [])].join(' ').toLowerCase().includes(f)) return 40;
+  if ([...(c.keywords || []), ...(c.vague || []), ...(c.terms || [])].join(' ').toLowerCase().includes(f)) return 40;
   if (catById[c.cat].name.includes(f)) return 30;
   return c.lead.toLowerCase().includes(f) ? 20 : 0;
 }
@@ -436,18 +434,20 @@ function renderAnswer(q) {
   if (!v) {
     const list = search(q).slice(0, 8);
     box.innerHTML = list.length
-      ? `<div class="answer-card"><div class="answer-head"><h3>和“${esc(q)}”有关的词</h3></div><p class="answer-why">没找到完全对应的感觉，这些词可能是你要的。</p><div class="grid">${list.map(card).join('')}</div></div>`
+      ? `<div class="answer-card"><div class="answer-head"><h3>和“${esc(q)}”有关的词</h3></div><p class="answer-why">没找到完全对应的感觉，这些词可能是你要的。</p><div class="grid preview-grid">${list.map(card).join('')}</div></div>`
       : '<div class="empty">没找到对应的词。换个说法试试，比如“不高级”“太乱”“点了没反应”。</div>';
     hydrate(box); return;
   }
   const ids = v.terms.map((t) => t[2]).filter((id) => byId[id]);
+  const textOnly = v.terms.filter(([, , id]) => !byId[id]);
   box.innerHTML = `<div class="answer-card">
     <div class="answer-head"><s>“${esc(q)}”</s><h3>换成这些词，AI 就懂了</h3></div>
     <p class="answer-why">${esc(v.why)}</p>
-    <div class="term-pills">${v.terms.map(([en, zh, id]) => id && byId[id] ? `<a class="term-pill" href="#${id}">${esc(zh)}<small>${esc(en)}</small></a>` : `<span class="term-pill">${esc(zh)}<small>${esc(en)}</small></span>`).join('')}</div>
+    ${textOnly.length ? `<div class="term-pills">${textOnly.map(([en, zh]) => `<span class="term-pill">${esc(zh)}<small>${esc(en)}</small></span>`).join('')}</div>` : ''}
+    <div class="grid preview-grid">${ids.map((id) => card(byId[id])).join('')}</div>
     <div class="say-this"><span class="label">直接发给 AI 的一段话</span><p>${esc(v.prompt)}</p>
       <div class="row"><button class="btn primary" id="copy-answer">复制这段话</button>${ids.length ? `<button class="btn" id="add-all">这 ${ids.length} 个词都放进篮子</button>` : ''}</div></div>
-    <div class="grid compact">${ids.map((id) => card(byId[id])).join('')}</div></div>`;
+    </div>`;
   hydrate(box);
   $('#copy-answer').onclick = () => copy(v.prompt);
   const all = $('#add-all');
@@ -468,7 +468,7 @@ function renderHome() {
 
   ${epItems.length ? `<section class="section">
     <div class="section-head"><div><h2 class="h2">视频里讲过的词</h2><p>刷到「给AI描述UI」系列来的？视频同款都在这里。</p></div></div>
-    <div class="grid compact">${epItems.slice(0, 8).map(card).join('')}</div>
+    <div class="grid preview-grid">${epItems.slice(0, 8).map(card).join('')}</div>
   </section>` : ''}
 
   <section class="section">
@@ -479,12 +479,12 @@ function renderHome() {
 
   ${siteCats.length ? `<section class="section">
     <div class="section-head"><div><h2 class="h2">个人网站风格 · ${SITE_N} 版</h2><p>博客、作品集、简历、链接页……${siteCats.length} 种页面 × ${siteStyles.length} 种风格，每版都能直接玩，附中英文提示词。</p></div><a class="more" href="#sites">进入栏目 →</a></div>
-    <div class="grid compact">${SITE_PICKS.filter((id) => byId[id]).map((id) => card(byId[id])).join('')}</div>
+    <div class="grid preview-grid">${SITE_PICKS.filter((id) => byId[id]).map((id) => card(byId[id])).join('')}</div>
   </section>` : ''}
 
   ${resumeCats.length ? `<section class="section">
     <div class="section-head"><div><h2 class="h2">简历模板 · ${SECTIONS.resume.n} 套</h2><p>极简、双栏、时间轴、暗色、终端……中英文两版，能直接打印成 PDF，也能在线填上自己的内容。</p></div><a class="more" href="#resumes">进入栏目 →</a></div>
-    <div class="grid compact">${RESUME_PICKS.filter((id) => byId[id]).map((id) => card(byId[id])).join('')}</div>
+    <div class="grid preview-grid">${RESUME_PICKS.filter((id) => byId[id]).map((id) => card(byId[id])).join('')}</div>
   </section>` : ''}
 
   <section class="section">
@@ -516,21 +516,21 @@ const lazyGrids = new IntersectionObserver((entries) => entries.forEach((e) => e
 // 按主题分组的长列表（词典全部、个人网站全部）：每组先放等高的空格子，快滚到时（提前约两屏）才真正生成卡片
 function groupedList(cats) {
   return cats.map((c) => `<section class="group"><div class="group-head"><h2>${esc(shortName(c))}</h2><p>${esc(c.intro)}</p><a href="#cat-${c.id}">只看这个主题</a></div>
-      <div class="grid" data-lazy="${c.id}"></div></section>`).join('');
+      <div class="grid preview-grid" data-lazy="${c.id}"></div></section>`).join('');
 }
-function fillLazy() {
+function fillLazy(listFor = inCat) {
   const grids = $$('[data-lazy]');
   grids.forEach((g) => {
-    const wide = matchMedia('(min-width: 1001px)').matches;
-    if (catById[g.dataset.lazy].section === 'resume') {
-      const rows = Math.ceil(catById[g.dataset.lazy].count / (wide ? 2 : 1));
-      g.style.minHeight = rows * (wide ? 600 : 500) + 'px';
-      return;
-    }
-    const previewWidth = g.clientWidth * (wide ? 0.64 : 1);
-    g.style.minHeight = catById[g.dataset.lazy].count * (previewWidth / 1.6 + (wide ? 24 : 160)) + 'px';
+    const category = catById[g.dataset.lazy];
+    const style = getComputedStyle(g);
+    const columns = Number(style.getPropertyValue('--preview-columns'));
+    const gap = parseFloat(style.rowGap);
+    const cardWidth = (g.clientWidth - gap * (columns - 1)) / columns;
+    const rows = Math.ceil(listFor(category.id).length / columns);
+    const captionHeight = category.section === 'resume' ? 106 : 68;
+    g.style.minHeight = rows * ((cardWidth - 16) / 1.6 + captionHeight + gap) - gap + 'px';
   });
-  const fill = (g) => { lazyGrids.unobserve(g); g.innerHTML = inCat(g.dataset.lazy).map(card).join(''); g.style.minHeight = ''; hydrate(g); };
+  const fill = (g) => { lazyGrids.unobserve(g); g.innerHTML = listFor(g.dataset.lazy).map(card).join(''); g.style.minHeight = ''; hydrate(g); };
   lazyGrids.disconnect();
   if (grids.length) fill(grids.shift());
   grids.forEach((g) => lazyGrids.observe(g));
@@ -554,28 +554,48 @@ function renderSites(styleId) {
         : `${siteCats.length} 种页面，${siteStyles.length} 种风格，共 ${SITE_N} 个可交互的网站案例。`}</p></header>
     ${filterBar('', SECTIONS.site)}
     <nav class="style-bar" aria-label="按风格看"><span>按风格看</span>${siteStyles.map((x) => `<a href="#sites-${x.id}"${x.id === styleId ? ' aria-current="page"' : ''}>${esc(x.zh)}</a>`).join('')}</nav>
-    ${st ? `<div class="grid">${list.map(card).join('')}</div>` : groupedList(siteCats)}${foot()}`;
+    ${st ? `<div class="grid preview-grid">${list.map(c => card(c, { showType: true })).join('')}</div>` : groupedList(siteCats)}${foot()}`;
   if (st) hydrate($('#main')); else fillLazy();
   document.title = `${st ? st.zh + ' · ' : ''}个人网站风格 · 江月 UI`;
 }
 const crumbRoot = (sec) => (sec ? `<a href="#${sec.hash}">${sec.name}</a>` : '<a href="#all">词典</a>');
 // 简历目录和编辑器共用模板编号，筛选沿用分类路由。
-function renderResumes() {
+function renderResumes(query) {
   const sec = SECTIONS.resume;
   $('#main').innerHTML = `<header class="page-head"><div class="crumb"><a href="#resumes">简历模板</a></div>
       <h1 class="h1">简历模板</h1>
       <p class="lead">${sec.n} 套中英文 A4 版式，按投递场景挑选，可在线填写并导出 PDF。</p>
       <a class="resume-draft" href="resume.html">打开简历编辑器 ↗</a></header>
     ${filterBar('', sec)}
-    ${groupedList(sec.cats)}${foot()}`;
-  fillLazy();
+    <div class="resume-search">
+      <input id="resume-q" type="search" placeholder="搜索岗位或版式，如前端、作品集、双栏" aria-label="搜索简历模板">
+      <span id="resume-results" role="status"></span>
+    </div>
+    <div id="resume-list"></div>${foot()}`;
+  const input = $('#resume-q');
+  const setResults = () => {
+    const q = input.value.trim().toLowerCase();
+    const matching = new Map(sec.cats.map(cat => [cat.id, inCat(cat.id).filter(c => !q || score(c, q))]));
+    const cats = sec.cats.filter(cat => matching.get(cat.id).length);
+    const total = cats.reduce((n, cat) => n + matching.get(cat.id).length, 0);
+    $('#resume-results').textContent = q ? `找到 ${total} 套` : '';
+    $('#resume-list').innerHTML = cats.length ? groupedList(cats) : '<p class="resume-empty">没有匹配的模板，试试岗位名称或版式。</p>';
+    fillLazy(id => matching.get(id));
+  };
+  input.value = new URLSearchParams(query).get('q') || '';
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    history.replaceState(history.state, '', q ? `#resumes?${new URLSearchParams({ q })}` : '#resumes');
+    setResults();
+  });
+  setResults();
   document.title = '简历模板 · 江月 UI';
 }
 function renderCategory(cat) {
   const list = inCat(cat.id);
   const sec = SECTIONS[cat.section];
   $('#main').innerHTML = `<header class="page-head"><div class="crumb">${crumbRoot(sec)} / ${esc(shortName(cat))}</div><h1 class="h1">${esc(cat.name)}</h1><p class="lead">${esc(cat.intro)}</p></header>
-    ${filterBar(cat.id, sec)}<div class="grid">${list.map(card).join('')}</div>${foot()}`;
+    ${filterBar(cat.id, sec)}<div class="grid preview-grid">${list.map(card).join('')}</div>${foot()}`;
   hydrate($('#main'));
   $('.filter [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   document.title = `${cat.name} · 江月 UI`;
@@ -660,14 +680,13 @@ function route() {
     }, () => toast('网络不太好，词条没加载出来，刷新试试'));
     return;
   }
-  promptObserver.disconnect();
   document.body.classList.toggle('resume-gallery', h === 'resumes' || (h.startsWith('cat-') && catById[h.slice(4)]?.section === 'resume'));
   document.body.classList.toggle('dictionary-feed', h === 'all' || (h.startsWith('cat-') && catById[h.slice(4)] && !catById[h.slice(4)].section));
   $('.shell').classList.toggle('browse', !byId[h] && (h === 'all' || h === 'resumes' || h.startsWith('sites') || h.startsWith('cat-')));
   if (byId[h]) { renderDetail(byId[h]); curCat = byId[h].cat; tab = secOf(curCat)?.hash || 'all'; }
   else if (h.startsWith('cat-') && catById[h.slice(4)]) { renderCategory(catById[h.slice(4)]); curCat = h.slice(4); tab = secOf(curCat)?.hash || 'all'; }
   else if (h === 'sites' || h.startsWith('sites-')) { renderSites(h.slice(6)); tab = 'sites'; }
-  else if (h === 'resumes') { renderResumes(); tab = 'resumes'; }
+  else if (h === 'resumes') { renderResumes(query); tab = 'resumes'; }
   else if (h === 'all') { renderAll(); tab = 'all'; }
   else renderHome();
   $$('[data-tab]').forEach((a) => (a.dataset.tab === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
