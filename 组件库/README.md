@@ -93,14 +93,22 @@
 
 ## 简历模板栏目
 
-左侧「简历模板」（`#resumes`）收录 22 套中英文 A4 版式。除原有单栏、双栏与卡片外，校招与实习、研究与实验、项目与交付、技术管理各有 3 套。可在列表点「用这套填写」进入对应编辑器；已有草稿会随模板切换保留。场景示例的人名、单位和经历均为虚构。
+左侧「简历模板」（`#resumes`）收录 106 套中英文 A4 模板，分为 10 个主题。新增的 84 套覆盖 14 个岗位或求职场景，每个场景有 6 套版式。可按岗位或版式搜索，然后点「用这套填写」。切换模板会保留已编辑的草稿。示例人物、单位和经历均为虚构。
 
-设计参考：借鉴 RenderCV 用同一份结构化内容验证不同版式、Awesome-CV 对岗位与日期的层级安排、Reactive Resume 的编辑与预览流程，以及 JSON Resume 将履历数据与主题分离的做法。本库新增版式、示例及提示词均为本项目编写。[RenderCV](https://github.com/rendercv/rendercv) · [Awesome-CV](https://github.com/posquit0/Awesome-CV) · [Reactive Resume](https://github.com/AmruthPillai/Reactive-Resume) · [JSON Resume](https://github.com/jsonresume/jsonresume.org)
+### 设计参考
 
+| 来源 | 用于本项目的设计决策 |
+| --- | --- |
+| [RenderCV](https://github.com/rendercv/rendercv)（MIT） | 用同一份结构化履历验证多套版式，保留中英文和打印输出。 |
+| [Jake’s Resume](https://github.com/sb2nov/resume)（MIT）与 [Awesome CV](https://github.com/posquit0/Awesome-CV)（LPPL-1.3c） | 单栏经历顺序、职位和日期对齐、清晰的项目段落。 |
+| [Reactive Resume](https://github.com/reactive-resume/reactive-resume#templates)（MIT）与[作者在 X 分享的项目](https://x.com/KingOKings/status/2113954529112699212) | 对比单栏、双栏和不同密度，结合在线编辑与预览。X 帖用于发现项目，模板及功能以项目仓库为准。 |
+| [Deedy Resume](https://github.com/deedy/Deedy-Resume)（Apache-2.0）与 [LaTeX CV](https://github.com/jankapunkt/latexcv)（MIT） | 非对称侧栏适合简短技能清单，项目成果保留在宽栏。 |
+| [Reddit r/EngineeringResumes 的版主维护镜像](https://github.com/r-engineeringresumes/subreddit-wiki/blob/main/wiki/index.md)与[公开模板](https://github.com/r-engineeringresumes/resume-templates)（MIT） | 在线投递适用的单栏结构、统一日期和可量化的经历要点。 |
 
-- **一份代码两处用**：`assets/resume-core.js` 把 Markdown 写的简历解析成结构、按模板渲染成 A4 网页；在线填写页直接用 `<script>` 加载它，构建时 `resume/cases.mjs` 用 `node:vm` 跑同一份文件生成栏目里的案例，所以栏目里看到的和自己填出来的一模一样
-- **加一种风格**：在 `assets/resume-styles.js` 里加一项（`layout` 单栏 / 左侧栏 / 右侧栏、`group` 归到哪个主题、一段只改 `:root` 变量和细节的 `css`、拼进提示词的 `desc`/`descEn`），填写页的风格条和栏目案例都会自动多一个
-- 示例简历在 `assets/resume-sample.js`（虚构人物，域名用 `.example`）；写法说明在 `resume-core.js` 开头和填写页的「怎么写？」
+新增模板的 HTML、CSS、示例和提示词均在本项目内编写。预览和填写页没有外部模板资源依赖。
+
+- `assets/resume-core.js` 将 Markdown 渲染成 A4 页面，栏目和填写页共用。构建时由 `resume/cases.mjs` 运行同一套脚本。
+- 经典版式维护在 `assets/resume-styles.js`，其示例在 `assets/resume-sample.js`。新增岗位数据和可选版式分别维护在 `assets/resume-profiles.js` 和 `assets/resume-collection.js`。
 - 打印：`@page` A4 无页边距，纸张底色由 `--page-bg` 铺到每一页（侧栏模板用渐变把侧栏也铺下去），跨页时 `box-decoration-break: clone` 让每页都有内边距；改样式后用浏览器「打印 → 存为 PDF」看一眼，示例简历中文版应保持一页
 - 用户填的内容只存在浏览器 localStorage（`jy-resume`），不上传
 

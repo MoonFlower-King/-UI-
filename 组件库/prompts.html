@@ -14,7 +14,6 @@
 <link rel="stylesheet" href="assets/prompts.css">
 <link rel="stylesheet" href="assets/rail.css">
 <link rel="stylesheet" href="assets/showcase.css">
-<script defer src="assets/showcase.js"></script>
 </head>
 <body>
 <aside id="site-rail" data-page="prompts" aria-label="网站导航"><script src="assets/rail.js"></script></aside>
@@ -24,6 +23,7 @@
   <aside class="composer" id="composer" aria-label="拼好的提示词"></aside>
 </div>
 <button class="mix-bar" id="mix-bar" type="button" hidden></button>
+<dialog id="mix-detail" class="mix-detail" aria-labelledby="mix-detail-title"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="data/prompts.js"></script>
